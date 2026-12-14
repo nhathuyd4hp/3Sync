@@ -40,16 +40,17 @@ export function ConnectionsView({ connections }: { connections: ConnJson[] }) {
           <p className="px-4 py-10 text-center text-muted">Chưa có connection nào. Thêm connection S3 đầu tiên ở phía trên.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="t min-w-[940px]">
+            <table className="t min-w-[1000px] table-fixed">
               <thead>
                 <tr>
-                  <th scope="col" className={`${th} w-[16%]`}>Tên</th>
-                  <th scope="col" className={`${th} w-[23%]`}>Endpoint</th>
-                  <th scope="col" className={`${th} w-[9%]`}>Access key</th>
-                  <th scope="col" className={`${th} w-[13%]`}>Dùng bởi</th>
-                  <th scope="col" className={`${th} w-[15%]`}>Trạng thái</th>
-                  <th scope="col" className={`${th} w-[12%]`}>Kiểm tra lần cuối</th>
-                  <th scope="col" className={`${th} w-[11%]`}><span className="sr-only">Thao tác</span></th>
+                  <th scope="col" className={`${th} w-[15%]`}>Tên</th>
+                  <th scope="col" className={`${th} w-[9%]`}>Provider</th>
+                  <th scope="col" className={`${th}`}>Endpoint</th>
+                  <th scope="col" className={`${th} w-[9%]`}>Region</th>
+                  <th scope="col" className={`${th} w-[8%]`}>Path-style</th>
+                  <th scope="col" className={`${th} w-[12%]`}>Trạng thái</th>
+                  <th scope="col" className={`${th} w-[11%]`}>Kiểm tra lần cuối</th>
+                  <th scope="col" className={`${th} w-[196px]`}><span className="sr-only">Thao tác</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -65,49 +66,47 @@ export function ConnectionsView({ connections }: { connections: ConnJson[] }) {
 
 function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
   const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [flash, setFlash] = useState(false);
   const [confirm, dialog] = useConfirm();
-  const note = msg ?? (c.lastCheckOk === false && c.lastCheckError ? { ok: false, text: c.lastCheckError } : null);
+  // chỉ hiện chữ khi có lỗi; OK thì báo bằng màu của cả dòng
+  const note = msg ?? (c.lastCheckOk === false ? c.lastCheckError : null);
 
   return (
-    <tr>
+    <tr className={flash ? "flash-ok" : undefined}>
       <th scope="row" className="px-4 py-3.5 font-normal">
         <div className="flex min-w-0 items-center gap-2">
           <ProviderLogo provider={c.provider} />
           <span className="truncate font-semibold text-ink">{c.name}</span>
         </div>
       </th>
+      <td className="px-4 py-3.5 whitespace-nowrap">{PROVIDER_NAME[c.provider]}</td>
       <td className="px-4 py-3.5">
-        <div className="flex flex-col gap-0.5">
-          <span className="break-all font-mono text-xs">{c.endpoint ?? "s3.amazonaws.com"}</span>
-          <span className="whitespace-nowrap text-xs text-muted">{PROVIDER_NAME[c.provider]} · {c.region}{c.pathStyle && " · path-style"}</span>
-        </div>
+        <div className="truncate font-mono text-xs" data-tip={c.endpoint ?? "s3.amazonaws.com"}>{c.endpoint ?? "s3.amazonaws.com"}</div>
       </td>
-      <td className="px-4 py-3.5 font-mono text-xs">{c.keyHint}</td>
+      <td className="px-4 py-3.5 whitespace-nowrap font-mono text-xs">{c.region}</td>
+      <td className="px-4 py-3.5">{c.pathStyle ? <Icon name="circle-check" size={16} className="text-[#067647]" label="Có" /> : <span className="text-muted">—</span>}</td>
       <td className="px-4 py-3.5">
-        {c.jobs.length === 0 ? <span className="text-muted">—</span> : (
-          <div className="flex flex-col items-start gap-0.5">
-            {c.jobs.slice(0, 3).map((j) => (
-              <Link key={j.id} href={`/jobs/${j.id}`} className="max-w-full truncate text-[13px] font-medium text-ink hover:text-primary">{j.name}</Link>
-            ))}
-            {c.jobs.length > 3 && <span className="text-xs text-muted">+{c.jobs.length - 3} job khác</span>}
-          </div>
-        )}
-      </td>
-      <td className="px-4 py-3.5">
-        <div className="flex flex-col items-start gap-1" data-tip={note?.text || undefined}>
+        <div className="flex flex-col items-start gap-1" data-tip={note || undefined}>
           {pending ? <Chip label="Đang kiểm tra" tone="blue" />
             : c.lastCheckOk === false ? <Chip label="Cần xem lại" tone="red" />
             : c.lastCheckOk ? <Chip label="Hoạt động" tone="green" />
             : <Chip label="Chưa kiểm tra" tone="gray" />}
-          {note && <span role="status" className={`line-clamp-2 break-all text-xs ${note.ok ? "text-[#067647]" : "text-danger"}`}>{note.text}</span>}
+          {note && <span role="status" className="line-clamp-2 break-all text-xs text-danger">{note}</span>}
         </div>
       </td>
-      <td className="px-4 py-3.5 text-muted">{c.lastCheckAt ? formatWhen(c.lastCheckAt) : "—"}</td>
+      <td className="px-4 py-3.5 whitespace-nowrap text-muted">{c.lastCheckAt ? formatWhen(c.lastCheckAt) : "—"}</td>
       <td className="px-4 py-3.5">
         <div className="flex justify-end gap-1.5">
+          <Link href={`/browse?c=${c.id}`} className="btn btn-secondary btn-icon" data-tip="Duyệt file" data-tip-end aria-label={`Duyệt ${c.name}`}>
+            <Icon name="folder" size={15} />
+          </Link>
           <button type="button" className="btn btn-secondary btn-icon" disabled={pending} data-tip="Kiểm tra kết nối" data-tip-end aria-label={`Kiểm tra ${c.name}`}
-            onClick={() => start(async () => { const r = await checkConnection(c.id); setMsg({ ok: r.ok, text: r.message }); })}>
+            onClick={() => start(async () => {
+              const r = await checkConnection(c.id);
+              setMsg(r.ok ? null : r.message);
+              if (r.ok) { setFlash(true); setTimeout(() => setFlash(false), 1500); }
+            })}>
             <Icon name="plug" size={15} />
           </button>
           <button type="button" className="btn btn-secondary btn-icon" data-tip="Sửa" data-tip-end aria-label={`Sửa ${c.name}`} onClick={onEdit}>
@@ -121,7 +120,7 @@ function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
                 confirmLabel: "Xoá connection",
               });
               if (!ok) return;
-              start(async () => { const r = await removeConnection(c.id); if (r.error) setMsg({ ok: false, text: `Không xoá được: ${r.error}` }); });
+              start(async () => { const r = await removeConnection(c.id); if (r.error) setMsg(`Không xoá được: ${r.error}`); });
             }}>
             <Icon name="trash" size={15} />
           </button>

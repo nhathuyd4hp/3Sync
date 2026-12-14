@@ -18,7 +18,6 @@ describe("connections", () => {
     const db = testDb();
     const v = createConnection(db, input);
     expect(v.keyHint).toBe("…dmin");
-    expect(v.jobs).toEqual([]);
     expect(JSON.stringify(listConnections(db))).not.toContain("TOPSECRET");
     expect(JSON.stringify(v)).not.toContain("TOPSECRET");
     expect(loadConnectionWithSecret(db, v.id).secret).toEqual({ accessKeyId: "minioadmin", secretAccessKey: "TOPSECRET" });
@@ -42,20 +41,19 @@ describe("connections", () => {
     dstConnectionId: connId, dstBucket: "b", dstPrefix: "", compare: "checksum", include: [], exclude: [], draft,
   }).run();
 
-  it("không xoá được connection đang được job thật dùng; liệt kê tên job", () => {
+  it("không xoá được connection đang được job thật dùng", () => {
     const db = testDb();
     const c = createConnection(db, input);
     addJob(db, c.id, "job_abcd", "Backup hoá đơn", false);
     try { deleteConnection(db, c.id); expect.unreachable(); }
     catch (e) { expect(e).toBeInstanceOf(ConnectionInUseError); expect((e as ConnectionInUseError).jobCount).toBe(1); }
-    expect(listConnections(db)[0].jobs).toEqual([{ id: "job_abcd", name: "Backup hoá đơn" }]);
+    expect(listConnections(db)).toHaveLength(1);
   });
 
   it("job nháp (wizard bỏ dở) không tính là đang dùng và bị xoá theo connection", () => {
     const db = testDb();
     const c = createConnection(db, input);
     addJob(db, c.id, "job_d1", "nháp", true);
-    expect(listConnections(db)[0].jobs).toEqual([]);
     deleteConnection(db, c.id);
     expect(listConnections(db)).toEqual([]);
     expect(db.select().from(jobs).all()).toEqual([]);

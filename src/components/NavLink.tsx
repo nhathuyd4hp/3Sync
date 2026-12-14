@@ -4,8 +4,10 @@ import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./icons/Icon";
 
 const LINKS: { href: string; icon: IconName; label: string; active: (p: string) => boolean }[] = [
-  { href: "/", icon: "refresh-cw", label: "Sync jobs", active: (p) => p === "/" || p.startsWith("/jobs") },
+  // theo thứ tự dùng: thêm connection → xem dữ liệu → tạo job sync
   { href: "/connections", icon: "database", label: "Connections", active: (p) => p.startsWith("/connections") },
+  { href: "/browse", icon: "folder", label: "Duyệt S3", active: (p) => p.startsWith("/browse") },
+  { href: "/", icon: "refresh-cw", label: "Sync jobs", active: (p) => p === "/" || p.startsWith("/jobs") },
 ];
 
 /** Danh sách link; `path` rỗng = chưa biết trang hiện tại (bản tĩnh lúc prerender). */

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
 
 // Chỉ truyền những biến cần để chạy, không kế thừa AWS_* hay biến khác của tiến trình cha.
 // SystemRoot: trên Windows thiếu biến này thì networking của Go không chạy.
@@ -7,13 +8,24 @@ const PASS_ENV = ["PATH", "Path", "HOME", "USERPROFILE", "TEMP", "TMP", "SystemR
 
 export const rcloneBin = () => process.env.RCLONE_BIN ?? "rclone";
 
+function childEnv(env: Record<string, string>): NodeJS.ProcessEnv {
+  const base: Record<string, string> = {};
+  for (const k of PASS_ENV) if (process.env[k] !== undefined) base[k] = process.env[k]!;
+  return { ...base, ...env } as NodeJS.ProcessEnv;
+}
+
+/** `rclone cat` dạng stream byte (tải file về); huỷ stream hoặc signal thì dừng rclone. */
+export function rcloneCat(path: string, env: Record<string, string>, signal?: AbortSignal): ReadableStream<Uint8Array> {
+  const child = spawn(/*turbopackIgnore: true*/ rcloneBin(), ["cat", path], { env: childEnv(env), windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+  signal?.addEventListener("abort", () => child.kill(), { once: true });
+  return Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>;
+}
+
 export function runRclone(
   args: string[], env: Record<string, string>, onLine: (line: string) => void, signal?: AbortSignal,
 ): Promise<{ exitCode: number; aborted: boolean }> {
   return new Promise((resolve, reject) => {
-    const base: Record<string, string> = {};
-    for (const k of PASS_ENV) if (process.env[k] !== undefined) base[k] = process.env[k]!;
-    const child = spawn(/*turbopackIgnore: true*/ rcloneBin(), args, { env: { ...base, ...env } as NodeJS.ProcessEnv, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(/*turbopackIgnore: true*/ rcloneBin(), args, { env: childEnv(env), windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let aborted = false;
     const onAbort = () => { aborted = true; child.kill(); };
     if (signal?.aborted) onAbort(); else signal?.addEventListener("abort", onAbort, { once: true });

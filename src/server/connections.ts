@@ -13,8 +13,6 @@ export type ConnectionInput = {
 export type ConnectionView = {
   id: number; name: string; provider: Provider; region: string; endpoint: string | null; pathStyle: boolean;
   keyHint: string; lastCheckAt: Date | null; lastCheckOk: boolean | null; lastCheckError: string | null;
-  /** job thật (không tính nháp của wizard bỏ dở) đang dùng connection này */
-  jobs: { id: string; name: string }[];
 };
 
 export class ConnectionInUseError extends Error {
@@ -43,16 +41,13 @@ const viewCols = {
   endpoint: connections.endpoint, pathStyle: connections.pathStyle, keyHint: connections.keyHint,
   lastCheckAt: connections.lastCheckAt, lastCheckOk: connections.lastCheckOk, lastCheckError: connections.lastCheckError,
 };
+/** job thật (không tính nháp của wizard bỏ dở) đang dùng connection này */
 const usedBy = (id: number) => and(eq(jobs.draft, false), or(eq(jobs.srcConnectionId, id), eq(jobs.dstConnectionId, id)));
-
-function withJobs(db: DB, row: Omit<ConnectionView, "jobs">): ConnectionView {
-  return { ...row, jobs: db.select({ id: jobs.id, name: jobs.name }).from(jobs).where(usedBy(row.id)).orderBy(jobs.name).all() };
-}
 
 function getView(db: DB, id: number): ConnectionView {
   const row = db.select(viewCols).from(connections).where(eq(connections.id, id)).get();
   if (!row) throw new ValidationError("id", "Không tìm thấy connection");
-  return withJobs(db, row);
+  return row;
 }
 
 function fields(input: Omit<ConnectionInput, "secretAccessKey">) {
@@ -98,7 +93,7 @@ export function updateConnection(
 }
 
 export function listConnections(db: DB): ConnectionView[] {
-  return db.select(viewCols).from(connections).orderBy(connections.name).all().map((r) => withJobs(db, r));
+  return db.select(viewCols).from(connections).orderBy(connections.name).all();
 }
 
 export function deleteConnection(db: DB, id: number): void {

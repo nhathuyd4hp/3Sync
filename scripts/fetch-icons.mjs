@@ -10,6 +10,7 @@ const BRANDS = {
 const UI = [
   "refresh-cw", "database", "plus", "search", "chevron-right", "play", "circle-stop", "trash", "flask-conical",
   "server", "circle-check", "triangle-alert", "info", "key", "plug", "pencil", "circle-x", "cloud", "arrow-right", "clock",
+  "folder", "file", "download",
 ];
 
 const get = async (url) => {
