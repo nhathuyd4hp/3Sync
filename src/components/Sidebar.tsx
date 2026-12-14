@@ -7,10 +7,35 @@ import { LiveNavLinks, NavLinks } from "./NavLink";
 async function RunnerBox() {
   await connection();
   const s = runnerStatus(getDb());
+  return <RunnerCard running={s.running} queued={s.queued} />;
+}
+
+function RunnerCard({ running, queued }: { running: number | null; queued: number | null }) {
+  const busy = !!running;
+  const stat = (n: number | null, label: string) => (
+    <div className="flex flex-col gap-0.5 rounded-lg bg-white/70 px-2.5 py-2 shadow-[inset_0_0_0_1px_rgb(16_24_40/0.06)]">
+      <span className={`text-lg leading-none font-semibold tabular-nums ${n ? "text-ink" : "text-muted"}`}>{n ?? "–"}</span>
+      <span className="text-[11px] text-muted">{label}</span>
+    </div>
+  );
   return (
-    <span className="text-xs text-muted">
-      {s.running} run đang chạy · {s.queued} đang chờ
-    </span>
+    <div className="flex flex-col gap-2.5 rounded-2xl border border-white/70 bg-white/45 p-3">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-2 text-xs font-semibold text-ink">
+          <span className="relative flex size-2">
+            {busy && <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#17B26A] opacity-60" />}
+            <span className={`relative inline-flex size-2 rounded-full ${busy ? "bg-[#17B26A]" : "bg-[#98A2B3]"}`} />
+          </span>
+          Runner
+        </span>
+        <span className={`text-[11px] font-medium ${busy ? "text-[#067647]" : "text-muted"}`}>{busy ? "Đang chạy" : "Rảnh"}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        {stat(running, "đang chạy")}
+        {stat(queued, "đang chờ")}
+      </div>
+      <span className="text-[11px] text-muted">Tối đa {Number(process.env.MAX_PARALLEL_RUNS ?? 2)} run song song</span>
+    </div>
   );
 }
 
@@ -29,9 +54,8 @@ export function Sidebar() {
           <LiveNavLinks />
         </Suspense>
       </nav>
-      <div className="mt-auto hidden flex-col gap-1 rounded-[10px] sm:flex border border-white/70 bg-white/50 p-3">
-        <span className="text-xs font-semibold">Runner</span>
-        <Suspense fallback={<span className="text-xs text-muted">…</span>}>
+      <div className="mt-auto hidden sm:block">
+        <Suspense fallback={<RunnerCard running={null} queued={null} />}>
           <RunnerBox />
         </Suspense>
       </div>
