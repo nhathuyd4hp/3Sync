@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Entry } from "@/server/browse";
 import { formatBytes, formatCount, formatWhen } from "@/lib/format";
+import { paginate } from "@/lib/paging";
+import { Pager } from "@/components/Pager";
 import { Icon } from "@/components/icons/Icon";
 import { ProviderLogo } from "@/components/ProviderBadge";
 import { Select } from "@/components/Select";
@@ -18,6 +20,7 @@ export function Browser({ connections, connId, bucket, prefix, entries, truncate
 }) {
   const router = useRouter();
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -25,7 +28,9 @@ export function Browser({ connections, connId, bucket, prefix, entries, truncate
 
   const href = (b = "", p = "") => `/browse?${new URLSearchParams({ c: String(connId), ...(b && { b }), ...(p && { p }) })}`;
   const join = (name: string) => (prefix ? `${prefix}/${name}` : name);
-  const shown = entries.filter((e) => e.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const matched = entries.filter((e) => e.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = paginate(matched, page, 100);
+  const shown = list.rows;
   const inBucket = !!bucket;
   const allOn = shown.length > 0 && shown.every((e) => sel.has(e.name));
   const toggle = (name: string) => setSel((s) => { const n = new Set(s); if (n.has(name)) n.delete(name); else n.add(name); return n; });
@@ -84,7 +89,7 @@ export function Browser({ connections, connId, bucket, prefix, entries, truncate
           <label className="relative">
             <span className="sr-only">Lọc</span>
             <Icon name="search" size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Lọc…" className="field w-44 pl-8" autoComplete="off" spellCheck={false} />
+            <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Lọc…" className="field w-44 pl-8" autoComplete="off" spellCheck={false} />
           </label>
           <button type="button" className="btn btn-secondary btn-icon" data-tip="Tải lại" data-tip-end aria-label="Tải lại"
             disabled={pending} onClick={() => start(() => router.refresh())}>
@@ -159,9 +164,8 @@ export function Browser({ connections, connId, bucket, prefix, entries, truncate
           </tbody>
         </table>
       </div>
-      <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
-        {formatCount(entries.length)} mục{truncated ? " (chỉ hiện 5.000 mục đầu — vào thư mục con để xem tiếp)" : ""}
-      </p>
+      <Pager page={list.page} pages={list.pages} total={list.total} unit={q.trim() ? `/ ${formatCount(entries.length)} mục khớp` : "mục"} onPage={setPage} />
+      {truncated && <p className="border-t border-line px-4 py-2.5 text-xs text-muted">Chỉ tải 5.000 mục đầu của thư mục này — vào thư mục con để xem tiếp.</p>}
       {dialog}
     </section>
   );

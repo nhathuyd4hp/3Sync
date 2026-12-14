@@ -8,6 +8,8 @@ import { formatBytes, formatCount, formatWhen } from "@/lib/format";
 import { StatusChip } from "@/components/StatusChip";
 import { ProviderLogo, sideUrl } from "@/components/ProviderBadge";
 import { Icon } from "@/components/icons/Icon";
+import { Pager } from "@/components/Pager";
+import { pageOf, paginate } from "@/lib/paging";
 
 type Tab = "all" | "running" | "failed";
 const TABS: [Tab, string][] = [["all", "Tất cả"], ["running", "Đang chạy"], ["failed", "Lỗi"]];
@@ -40,8 +42,8 @@ async function JobsContent({ searchParams }: { searchParams: PageProps<"/">["sea
   const now = new Date();
   const stats = dashboardStats(db, now);
   const counts = jobCounts(db);
-  const rows = listJobs(db, tab, q);
-  const href = (t: Tab) => `/?${new URLSearchParams({ ...(t !== "all" && { tab: t }), ...(q && { q }) })}`;
+  const list = paginate(listJobs(db, tab, q), pageOf(sp.page), 20);
+  const href = (t: Tab, page = 1) => `/?${new URLSearchParams({ ...(t !== "all" && { tab: t }), ...(q && { q }), ...(page > 1 && { page: String(page) }) })}`;
 
   return (
     <>
@@ -70,7 +72,10 @@ async function JobsContent({ searchParams }: { searchParams: PageProps<"/">["sea
               className="min-w-0 flex-1 bg-transparent text-ink outline-none" />
           </form>
         </div>
-        {rows.length === 0 ? <Empty filtered={tab !== "all" || !!q} /> : <JobsTable rows={rows} now={now} />}
+        {list.total === 0 ? <Empty filtered={tab !== "all" || !!q} /> : <>
+          <JobsTable rows={list.rows} now={now} />
+          <Pager page={list.page} pages={list.pages} total={list.total} unit="job" href={(p) => href(tab, p)} />
+        </>}
       </section>
     </>
   );

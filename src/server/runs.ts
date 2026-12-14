@@ -1,15 +1,15 @@
 import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { DB } from "@/db/client";
-import { jobs, runFiles, runs } from "@/db/schema";
+import { ACTIVE_STATUSES, jobs, runFiles, runs } from "@/db/schema";
+import { FILES_PAGE } from "@/lib/paging";
 
 const DAY = 86_400_000;
-const FILES_PAGE = 200;
 
 export type RunRow = typeof runs.$inferSelect;
 export type RunFileRow = typeof runFiles.$inferSelect;
 export type RunOp = "all" | "copy" | "delete" | "error";
 
-export function getRun(db: DB, runId: number, op: RunOp = "all"): { run: RunRow; files: RunFileRow[] } | null {
+export function getRun(db: DB, runId: number, op: RunOp = "all", page = 1): { run: RunRow; files: RunFileRow[]; filesTotal: number } | null {
   const run = db.select().from(runs).where(eq(runs.id, runId)).get();
   if (!run) return null;
   const filter =
@@ -18,15 +18,23 @@ export function getRun(db: DB, runId: number, op: RunOp = "all"): { run: RunRow;
     : and(eq(runFiles.op, op), ne(runFiles.result, "error"));
   // file "dự kiến" chỉ có nghĩa với dry run và run bị chặn; run thật đã có danh sách thật
   const showPlanned = run.trigger === "dry_run" || run.status === "blocked";
-  const files = db.select().from(runFiles)
-    .where(and(eq(runFiles.runId, runId), filter, showPlanned ? undefined : ne(runFiles.result, "planned")))
-    .orderBy(sql`${runFiles.result} = 'error' desc`, asc(runFiles.id)).limit(FILES_PAGE).all();
-  return { run, files };
+  const where = and(eq(runFiles.runId, runId), filter, showPlanned ? undefined : ne(runFiles.result, "planned"));
+  const files = db.select().from(runFiles).where(where)
+    .orderBy(sql`${runFiles.result} = 'error' desc`, asc(runFiles.id)).limit(FILES_PAGE).offset((Math.max(1, page) - 1) * FILES_PAGE).all();
+  const filesTotal = db.select({ n: sql<number>`count(*)` }).from(runFiles).where(where).get()!.n;
+  return { run, files, filesTotal };
 }
 
-export function listRuns(db: DB, jobId: string, limit = 20): RunRow[] {
-  return db.select().from(runs).where(eq(runs.jobId, jobId)).orderBy(desc(runs.id)).limit(limit).all();
+export function listRuns(db: DB, jobId: string, limit = 20, offset = 0): RunRow[] {
+  return db.select().from(runs).where(eq(runs.jobId, jobId)).orderBy(desc(runs.id)).limit(limit).offset(offset).all();
 }
+
+export const countRuns = (db: DB, jobId: string): number =>
+  db.select({ n: sql<number>`count(*)` }).from(runs).where(eq(runs.jobId, jobId)).get()!.n;
+
+/** Run đang chờ/chạy của job (tối đa một), để nút Huỷ đúng dù đang xem trang lịch sử nào. */
+export const activeRunId = (db: DB, jobId: string): number | null =>
+  db.select({ id: runs.id }).from(runs).where(and(eq(runs.jobId, jobId), inArray(runs.status, [...ACTIVE_STATUSES]))).get()?.id ?? null;
 
 /** Run đang chờ: huỷ ngay. Run đang chạy: đặt cờ, executeRun sẽ dừng rclone trong vòng 2s. */
 export function requestCancel(db: DB, runId: number): void {

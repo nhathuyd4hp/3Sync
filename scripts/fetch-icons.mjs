@@ -1,5 +1,5 @@
 // Tải icon từ thesvg.org vào repo (chạy lại khi cần thêm icon): node scripts/fetch-icons.mjs
-// Brand icons: MIT. UI icons: CC BY 4.0, ghi công thesvg.org (sidebar + README).
+// Brand icons: MIT. UI icons: CC BY 4.0, ghi công thesvg.org trong README.
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const BRANDS = {

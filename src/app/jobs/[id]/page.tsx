@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDb } from "@/db/client";
 import { getJob, type JobDetail } from "@/server/jobs";
-import { getRun, listRuns, type RunRow } from "@/server/runs";
+import { activeRunId, countRuns, getRun, listRuns, type RunRow } from "@/server/runs";
+import { pageOf } from "@/lib/paging";
+import { Pager } from "@/components/Pager";
 import { formatCount, formatDuration, formatWhen } from "@/lib/format";
-import { ACTIVE, toJson, type RunData } from "@/lib/run-view";
+import { toJson, type RunData } from "@/lib/run-view";
 import { StatusChip } from "@/components/StatusChip";
 import { bucketsLabel, ProviderBadge, sideUrl } from "@/components/ProviderBadge";
 import { JobActions } from "./JobActions";
@@ -27,11 +29,16 @@ async function JobContent({ params, searchParams }: Pick<PageProps<"/jobs/[id]">
   const db = getDb();
   const job = getJob(db, id);
   if (!job || job.draft) notFound();
-  const runs = listRuns(db, id, 20);
-  const pickedId = Number(sp.run);
-  const selected = (pickedId && runs.find((r) => r.id === pickedId)) || runs[0];
-  const data = selected ? toJson<RunData>(getRun(db, selected.id)) : null;
-  const active = runs.find((r) => ACTIVE.includes(r.status));
+  const total = countRuns(db, id);
+  const pages = Math.max(1, Math.ceil(total / RUNS_PAGE));
+  const page = Math.min(pageOf(sp.rp), pages);
+  const runs = listRuns(db, id, RUNS_PAGE, (page - 1) * RUNS_PAGE);
+  // run đang xem có thể nằm ở trang lịch sử khác; mặc định là run mới nhất
+  const picked = Number(sp.run) ? getRun(db, Number(sp.run)) : null;
+  const newest = listRuns(db, id, 1)[0];
+  const shown = picked?.run.jobId === id ? picked : newest ? getRun(db, newest.id) : null;
+  const data = shown ? toJson<RunData>(shown) : null;
+  const active = activeRunId(db, id);
   const now = new Date();
 
   return (
@@ -52,7 +59,7 @@ async function JobContent({ params, searchParams }: Pick<PageProps<"/jobs/[id]">
             <span className="font-mono text-xs">{job.id}</span>
           </span>
         </div>
-        <JobActions jobId={job.id} jobName={job.name} activeRunId={active?.id ?? null} />
+        <JobActions jobId={job.id} jobName={job.name} activeRunId={active} />
       </div>
 
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -81,7 +88,7 @@ async function JobContent({ params, searchParams }: Pick<PageProps<"/jobs/[id]">
         </section>
       )}
 
-      {runs.length > 0 && <History runs={runs} jobId={job.id} selectedId={data?.run.id} now={now} />}
+      {runs.length > 0 && <History runs={runs} jobId={job.id} selectedId={data?.run.id} now={now} page={page} pages={pages} total={total} />}
     </>
   );
 }
@@ -123,7 +130,13 @@ function resultText(r: RunRow): string {
   }
 }
 
-function History({ runs, jobId, selectedId, now }: { runs: RunRow[]; jobId: string; selectedId?: number; now: Date }) {
+const RUNS_PAGE = 10;
+
+function History({ runs, jobId, selectedId, now, page, pages, total }: {
+  runs: RunRow[]; jobId: string; selectedId?: number; now: Date; page: number; pages: number; total: number;
+}) {
+  const href = (q: { run?: number; rp?: number }) =>
+    `/jobs/${jobId}?${new URLSearchParams({ ...(q.run && { run: String(q.run) }), ...(q.rp && q.rp > 1 && { rp: String(q.rp) }) })}`;
   const th = "whitespace-nowrap bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
   return (
     <section className="flex flex-col overflow-hidden glass">
@@ -142,7 +155,7 @@ function History({ runs, jobId, selectedId, now }: { runs: RunRow[]; jobId: stri
             {runs.map((r) => (
               <tr key={r.id} className={r.id === selectedId ? "[&>*]:bg-primary-soft" : ""}>
                 <th scope="row" className="px-4 py-2.5 font-normal">
-                  <Link href={`/jobs/${jobId}?run=${r.id}`} scroll={false} aria-current={r.id === selectedId ? "true" : undefined}
+                  <Link href={href({ run: r.id, rp: page })} scroll={false} aria-current={r.id === selectedId ? "true" : undefined}
                     className="inline-flex items-center font-mono font-semibold text-primary hover:text-primary-dark">#{r.id}</Link>
                 </th>
                 <td className="px-4 py-2.5">{formatWhen(r.startedAt ?? r.createdAt, now)}</td>
@@ -153,6 +166,7 @@ function History({ runs, jobId, selectedId, now }: { runs: RunRow[]; jobId: stri
           </tbody>
         </table>
       </div>
+      <Pager page={page} pages={pages} total={total} unit="run" href={(p) => href({ run: selectedId, rp: p })} />
     </section>
   );
 }

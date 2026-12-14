@@ -4,7 +4,7 @@ import type { RunFileRow, RunRow } from "@/server/runs";
 type Jsonify<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] extends Date | null ? string | null : T[K] };
 export type RunJson = Jsonify<RunRow>;
 export type RunFileJson = Jsonify<RunFileRow>;
-export type RunData = { run: RunJson; files: RunFileJson[] };
+export type RunData = { run: RunJson; files: RunFileJson[]; filesTotal: number };
 
 export const toJson = <R>(x: unknown): R => JSON.parse(JSON.stringify(x)) as R;
 export const ACTIVE = ["queued", "checking", "running"];

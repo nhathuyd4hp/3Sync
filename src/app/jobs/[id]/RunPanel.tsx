@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatBytes, formatCount, formatDuration, formatWhen } from "@/lib/format";
 import { ACTIVE, type RunData } from "@/lib/run-view";
+import { FILES_PAGE } from "@/lib/paging";
+import { Pager } from "@/components/Pager";
 import { StatusChip } from "@/components/StatusChip";
 import { Icon } from "@/components/icons/Icon";
 import { approveAndRun } from "./actions";
@@ -17,6 +19,7 @@ export function RunPanel({ initial, jobId, mode, thresholdPct, filesLimit }: {
   const router = useRouter();
   const [data, setData] = useState(initial);
   const [op, setOp] = useState<Op>("all");
+  const [page, setPage] = useState(1);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const run = data.run;
@@ -26,14 +29,14 @@ export function RunPanel({ initial, jobId, mode, thresholdPct, filesLimit }: {
   useEffect(() => {
     let stop = false;
     const load = async () => {
-      const res = await fetch(`/api/runs/${initial.run.id}?op=${op}`, { cache: "no-store" });
+      const res = await fetch(`/api/runs/${initial.run.id}?op=${op}&page=${page}`, { cache: "no-store" });
       if (!stop && res.ok) setData(await res.json());
     };
     load();
     if (!active) return () => { stop = true; };
     const t = setInterval(load, POLL_MS);
     return () => { stop = true; clearInterval(t); };
-  }, [initial.run.id, op, active]);
+  }, [initial.run.id, op, page, active]);
 
   // run vừa kết thúc: làm mới phần server (chip trạng thái, nút, lịch sử)
   useEffect(() => {
@@ -116,14 +119,14 @@ export function RunPanel({ initial, jobId, mode, thresholdPct, filesLimit }: {
           <h2 className="text-base font-semibold">File log</h2>
           <div className="flex gap-0.5 rounded-[11px] bg-[rgb(16_24_40/0.05)] p-[3px]" role="group" aria-label="Lọc file log">
             {OPS.map(([o, label]) => (
-              <button key={o} type="button" aria-pressed={o === op} onClick={() => setOp(o)}
+              <button key={o} type="button" aria-pressed={o === op} onClick={() => { setOp(o); setPage(1); }}
                 className={`h-7 rounded-lg px-3 text-[13px] font-semibold ${o === op ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
                 {label}
               </button>
             ))}
           </div>
         </div>
-        <FileTable data={data} filesLimit={filesLimit} />
+        <FileTable data={data} filesLimit={filesLimit} page={page} onPage={setPage} />
       </section>
     </>
   );
@@ -170,7 +173,7 @@ function Stat({ label, value, sub, danger }: { label: string; value: string; sub
 
 const RESULT = { ok: "OK", error: "Lỗi", planned: "Dự kiến" };
 
-function FileTable({ data, filesLimit }: { data: RunData; filesLimit: number }) {
+function FileTable({ data, filesLimit, page, onPage }: { data: RunData; filesLimit: number; page: number; onPage: (p: number) => void }) {
   const { run, files } = data;
   const th = "whitespace-nowrap bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
   if (!files.length)
@@ -200,10 +203,9 @@ function FileTable({ data, filesLimit }: { data: RunData; filesLimit: number }) 
           </tbody>
         </table>
       </div>
-      {(truncated || files.length >= 200) && (
-        <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
-          {truncated ? `Chỉ lưu ${formatCount(filesLimit)} file đầu của run này. ` : ""}Hiển thị tối đa 200 dòng.
-        </p>
+      <Pager page={page} pages={Math.max(1, Math.ceil(data.filesTotal / FILES_PAGE))} total={data.filesTotal} unit="file" onPage={onPage} />
+      {truncated && (
+        <p className="border-t border-line px-4 py-2.5 text-xs text-muted">Chỉ lưu {formatCount(filesLimit)} file đầu của run này.</p>
       )}
     </>
   );

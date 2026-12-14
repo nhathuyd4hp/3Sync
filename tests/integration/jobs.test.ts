@@ -8,7 +8,7 @@ import { ValidationError } from "@/lib/errors";
 import {
   createDraftJob, deleteJob, enqueueRun, finalizeJob, getJob, jobCounts, listJobs, RunActiveError, type JobInput,
 } from "@/server/jobs";
-import { dashboardStats, getRun, listRuns, requestCancel, runnerStatus } from "@/server/runs";
+import { activeRunId, countRuns, dashboardStats, getRun, listRuns, requestCancel, runnerStatus } from "@/server/runs";
 import type { DB } from "@/db/client";
 
 const DAY = 86_400_000;
@@ -235,6 +235,30 @@ describe("runs", () => {
     ]).run();
     createDraftJob(db, input({ name: "draft-one" }));
     expect(dashboardStats(db, now)).toEqual({ jobs: 1, files30d: 13, bytes30d: 1005, failed30d: 2 });
+  });
+
+  it("getRun phân trang file: 20 dòng một trang, có tổng số", () => {
+    const { db, input } = setup();
+    const jobId = realJob(db, input());
+    const r = setStatus(db, jobId, "success");
+    db.insert(runFiles).values(Array.from({ length: 230 }, (_, i) => ({ runId: r, path: `f${i}`, op: "copy" as const, result: "ok" as const }))).run();
+    const p1 = getRun(db, r)!;
+    expect(p1.files).toHaveLength(20); expect(p1.filesTotal).toBe(230);
+    const p3 = getRun(db, r, "all", 12)!;
+    expect(p3.files.map((f) => f.path)).toEqual(Array.from({ length: 10 }, (_, i) => `f${220 + i}`));
+    expect(getRun(db, r, "error")!.filesTotal).toBe(0);
+  });
+
+  it("listRuns phân trang + countRuns; activeRunId không phụ thuộc trang", () => {
+    const { db, input } = setup();
+    const jobId = realJob(db, input());
+    const ids = [1, 2, 3, 4, 5].map(() => setStatus(db, jobId, "success"));
+    const all = countRuns(db, jobId);
+    expect(all).toBe(7); // + dry run và run đầu của realJob
+    expect(listRuns(db, jobId, 2, 2).map((x) => x.id)).toEqual([ids[2], ids[1]]);
+    expect(activeRunId(db, jobId)).toBeNull();
+    const { runId } = enqueueRun(db, jobId, "manual");
+    expect(activeRunId(db, jobId)).toBe(runId);
   });
 
   it("getRun: lọc theo op, lỗi đứng trước", () => {

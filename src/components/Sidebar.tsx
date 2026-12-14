@@ -58,9 +58,6 @@ export function Sidebar() {
           <RunnerBox />
         </Suspense>
       </div>
-      <a href="https://thesvg.org" target="_blank" rel="noreferrer" className="hidden px-2 text-[11px] text-muted hover:text-ink sm:block">
-        Icons: thesvg.org (CC BY 4.0)
-      </a>
     </aside>
   );
 }
