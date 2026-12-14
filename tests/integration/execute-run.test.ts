@@ -117,6 +117,15 @@ describe("executeRun", () => {
     expect(getRun(db, runId)).toMatchObject({ status: "cancelled", statusReason: "app tắt" });
   });
 
+  it("run bị xoá giữa chừng (nháp bị thay/xoá): dừng rclone, không giữ slot runner", async () => {
+    const { db, runId, dstBucket } = await setup({ src: { "big.bin": "x".repeat(400 * 1024 * 1024) }, dst: {} });
+    const p = executeRun(db, runId);
+    while (getRun(db, runId)?.status !== "running") await new Promise((r) => setTimeout(r, 50));
+    db.delete(jobs).run(); // cascade xoá run
+    await p;
+    expect(await listBucket("b", dstBucket)).toEqual([]);
+  }, 60_000);
+
   it('cancel_requested: cancelled "Đã huỷ"', async () => {
     const { db, runId, dstBucket } = await setup({ src: { a: "1" }, dst: {}, cancelRequested: true });
     await executeRun(db, runId);

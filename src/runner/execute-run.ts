@@ -32,7 +32,9 @@ export async function executeRun(
   const finish = (status: RunStatus, reason: string | null) =>
     void update({ status, statusReason: reason === null ? null : clean(reason), finishedAt: new Date(), speedBps: 0, etaS: null });
   const pollCancel = () => {
-    if (db.select({ c: runs.cancelRequested }).from(runs).where(eq(runs.id, runId)).get()?.c) abort("Đã huỷ");
+    // run biến mất = nháp bị thay/xoá: dừng luôn, đừng giữ slot runner tới khi rclone chạy xong
+    const r = db.select({ c: runs.cancelRequested }).from(runs).where(eq(runs.id, runId)).get();
+    if (!r || r.c) abort("Đã huỷ");
   };
   const timer = setInterval(() => { try { pollCancel(); } catch {} }, FLUSH_MS);
 

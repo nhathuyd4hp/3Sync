@@ -4,6 +4,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import type { DB } from "@/db/client";
 import { ACTIVE_STATUSES, connections, jobs, runs, type RunStatus } from "@/db/schema";
 import { cleanName, isUniqueViolation, ValidationError } from "@/lib/errors";
+import { checkDeleteGuard } from "@/sync/guard";
 import { overlaps, type Endpoint } from "@/sync/overlap";
 import { trimPrefix } from "@/sync/remote";
 
@@ -51,15 +52,17 @@ function validate(db: DB, input: JobInput) {
 
 /** Lưu job ở trạng thái nháp và xếp hàng một dry run cho bước Xem trước. */
 export function createDraftJob(db: DB, input: JobInput): { jobId: string; runId: number } {
-  input = { ...input, name: cleanName(input.name) };
+  // chuẩn hoá một lần: kiểm tra chồng lấn và lưu trên cùng giá trị (khoảng trắng từng lọt qua kiểm tra)
+  const norm = (e: Endpoint): Endpoint => ({ connectionId: e.connectionId, bucket: e.bucket.trim(), prefix: trimPrefix(e.prefix.trim()) });
+  input = { ...input, name: cleanName(input.name), src: norm(input.src), dst: norm(input.dst) };
   validate(db, input);
   return db.transaction((tx) => {
     // bản nháp là đồ bỏ đi: người dùng quay lại sửa rồi bấm tiếp thì thay bản nháp cũ cùng tên
     tx.delete(jobs).where(and(eq(jobs.name, input.name), eq(jobs.draft, true))).run();
     const values = {
       name: input.name, mode: input.mode, compare: "checksum" as const, // chỉ hỗ trợ size + ETag: chậm hơn nhưng chính xác
-      srcConnectionId: input.src.connectionId, srcBucket: input.src.bucket.trim(), srcPrefix: trimPrefix(input.src.prefix.trim()),
-      dstConnectionId: input.dst.connectionId, dstBucket: input.dst.bucket.trim(), dstPrefix: trimPrefix(input.dst.prefix.trim()),
+      srcConnectionId: input.src.connectionId, srcBucket: input.src.bucket, srcPrefix: input.src.prefix,
+      dstConnectionId: input.dst.connectionId, dstBucket: input.dst.bucket, dstPrefix: input.dst.prefix,
       include: cleanList(input.include), exclude: cleanList(input.exclude),
       transfers: input.transfers, deleteThresholdPct: input.deleteThresholdPct, draft: true,
     };
@@ -79,10 +82,23 @@ export function createDraftJob(db: DB, input: JobInput): { jobId: string; runId:
   });
 }
 
-export function finalizeJob(db: DB, jobId: string, approvedDelete?: number): { runId: number } {
+/**
+ * Biến nháp thành job thật và chạy lần đầu. Chỉ khi dry run của nháp đã thành công; nếu số file xoá vượt ngưỡng
+ * thì người dùng phải cho phép (approveDelete), và số được duyệt lấy từ dry run trên server, không từ client.
+ */
+export function finalizeJob(db: DB, jobId: string, approveDelete = false): { runId: number } {
   return db.transaction((tx) => {
+    const job = tx.select().from(jobs).where(eq(jobs.id, jobId)).get();
+    if (!job?.draft) throw new ValidationError("job", "Bản nháp này không còn, hãy tạo lại job");
+    const dry = tx.select().from(runs).where(and(eq(runs.jobId, jobId), eq(runs.trigger, "dry_run"))).orderBy(desc(runs.id)).get();
+    if (dry && (ACTIVE_STATUSES as readonly string[]).includes(dry.status)) throw new RunActiveError();
+    if (dry?.status !== "success") throw new ValidationError("job", "Dry run chưa thành công, hãy xem trước lại");
+    const guard = checkDeleteGuard({
+      mode: job.mode, plannedDelete: dry.plannedDelete ?? 0, dstTotal: dry.dstTotal ?? 0, thresholdPct: job.deleteThresholdPct, approvedDelete: null,
+    });
+    if (!guard.ok && !approveDelete) throw new ValidationError("job", `Cần cho phép xoá: ${guard.reason}`);
     tx.update(jobs).set({ draft: false }).where(eq(jobs.id, jobId)).run();
-    return enqueueRun(tx as unknown as DB, jobId, "manual", approvedDelete);
+    return enqueueRun(tx as unknown as DB, jobId, "manual", guard.ok ? undefined : dry.plannedDelete!);
   });
 }
 

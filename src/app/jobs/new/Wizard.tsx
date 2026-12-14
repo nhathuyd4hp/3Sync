@@ -209,18 +209,18 @@ function Options({ f, set, errors }: FieldProps) {
         </span>
       </fieldset>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <label className={label}>
-          Số luồng song song
-          <NumberField min={1} max={64} value={f.transfers} onChange={(v) => set("transfers", v)} describedBy="transfers-err" invalid={!!errors.transfers} />
+        <div className={label}>
+          <label htmlFor="transfers">Số luồng song song</label>
+          <NumberField id="transfers" min={1} max={64} value={f.transfers} onChange={(v) => set("transfers", v)} describedBy="transfers-err" invalid={!!errors.transfers} />
           <Err id="transfers-err" msg={errors.transfers} />
-        </label>
+        </div>
         {f.mode === "mirror" && (
-          <label className={label}>
-            Ngưỡng bảo vệ xoá (%)
-            <NumberField min={0} max={100} value={f.threshold} onChange={(v) => set("threshold", v)} suffix="%" describedBy="thr-err" invalid={!!errors.deleteThresholdPct} />
+          <div className={label}>
+            <label htmlFor="threshold">Ngưỡng bảo vệ xoá (%)</label>
+            <NumberField id="threshold" min={0} max={100} value={f.threshold} onChange={(v) => set("threshold", v)} suffix="%" describedBy="thr-err" invalid={!!errors.deleteThresholdPct} />
             <span className="text-xs font-normal text-muted">Xoá nhiều hơn ngưỡng này → run dừng lại, chờ bạn duyệt.</span>
             <Err id="thr-err" msg={errors.deleteThresholdPct} />
-          </label>
+          </div>
         )}
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -322,7 +322,7 @@ function Preview({ preview, f, connections, back }: { preview: { jobId: string; 
       <div className="flex flex-wrap justify-between gap-3 border-t border-line pt-5">
         <button type="button" onClick={back} className="btn btn-secondary">Quay lại</button>
         <button type="button" disabled={run?.status !== "success" || pending}
-          onClick={() => start(async () => { const r = await createJob(preview.jobId, needApproval); if (r?.error) setError(r.error); })}
+          onClick={() => start(async () => { const r = await createJob(preview.jobId, needApproval !== undefined); if (r?.error) setError(r.error); })}
           className={`btn ${needApproval !== undefined ? "btn-warn" : "btn-primary"}`}>
           {needApproval !== undefined ? `Tạo job và cho phép xoá ${formatCount(needApproval)} file` : "Tạo job và chạy lần đầu"}
         </button>

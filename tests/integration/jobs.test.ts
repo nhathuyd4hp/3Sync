@@ -91,13 +91,50 @@ describe("jobs", () => {
     catch (e) { expect((e as ValidationError).field).toBe("name"); }
   });
 
-  it("finalize: hết nháp, tạo run manual kèm approved_delete", () => {
+  it("chồng lấn kiểm tra trên giá trị đã chuẩn hoá (khoảng trắng trong bucket/prefix)", () => {
+    const { db, a, input } = setup();
+    const field = (src: [string, string], dst: [string, string]) => {
+      try {
+        createDraftJob(db, input({ src: { connectionId: a.id, bucket: src[0], prefix: src[1] }, dst: { connectionId: a.id, bucket: dst[0], prefix: dst[1] } }));
+        return null;
+      } catch (e) { return (e as ValidationError).field; }
+    };
+    expect(field(["photos", "2026"], ["photos", " "])).toBe("dst");
+    expect(field(["photos", "2026/x"], ["photos", "2026 "])).toBe("dst");
+    expect(field(["photos", "2026"], ["photos", " /"])).toBe("dst");
+    expect(field(["b", ""], ["b ", "x"])).toBe("dst");
+  });
+
+  const dryRunDone = (db: DB, runId: number, over: Partial<typeof runs.$inferInsert> = {}) =>
+    db.update(runs).set({ status: "success", finishedAt: new Date(), plannedDelete: 0, dstTotal: 100, ...over }).where(eq(runs.id, runId)).run();
+
+  it("finalize: mirror vượt ngưỡng cần cho phép; số duyệt lấy từ dry run trên server", () => {
     const { db, input } = setup();
-    const { jobId, runId } = createDraftJob(db, input());
-    db.update(runs).set({ status: "success" }).where(eq(runs.id, runId)).run();
-    const { runId: r } = finalizeJob(db, jobId, 12);
+    const { jobId, runId } = createDraftJob(db, input()); // mirror, ngưỡng 5%
+    dryRunDone(db, runId, { plannedDelete: 12 });
+    expect(() => finalizeJob(db, jobId)).toThrow(ValidationError);
+    expect(getJob(db, jobId)!.draft).toBe(true);
+    const { runId: r } = finalizeJob(db, jobId, true);
     expect(db.select().from(runs).where(eq(runs.id, r)).get()).toMatchObject({ trigger: "manual", status: "queued", approvedDelete: 12 });
     expect(listJobs(db, "all").map((j) => j.id)).toEqual([jobId]);
+  });
+
+  it("finalize: trong ngưỡng thì không ghi approved_delete dù client có cho phép", () => {
+    const { db, input } = setup();
+    const { jobId, runId } = createDraftJob(db, input());
+    dryRunDone(db, runId, { plannedDelete: 1 });
+    const { runId: r } = finalizeJob(db, jobId, true);
+    expect(db.select().from(runs).where(eq(runs.id, r)).get()!.approvedDelete).toBeNull();
+  });
+
+  it("finalize: từ chối job không phải nháp và nháp có dry run không thành công", () => {
+    const { db, input } = setup();
+    const real = realJob(db, input({ name: "that" }));
+    expect(() => finalizeJob(db, real, true)).toThrow(ValidationError);
+    const { jobId, runId } = createDraftJob(db, input({ name: "nhap" }));
+    db.update(runs).set({ status: "failed", finishedAt: new Date() }).where(eq(runs.id, runId)).run();
+    expect(() => finalizeJob(db, jobId)).toThrow(ValidationError);
+    expect(() => finalizeJob(db, "job_khongco")).toThrow(ValidationError);
   });
 
   it("enqueueRun khi đang có run → RunActiveError; deleteJob cũng vậy", () => {
