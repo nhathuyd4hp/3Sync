@@ -59,7 +59,6 @@ Các biến môi trường đặt trong `environment:` của `docker-compose.yml
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `SYNCHUB_PORT` | `3000` | Port trên máy host (đặt lúc chạy `docker compose`, không phải trong file) |
-| `MAX_PARALLEL_RUNS` | `2` | Số run được chạy cùng lúc |
 | `RUN_RETENTION_DAYS` | `30` | Lịch sử run cũ hơn số ngày này sẽ bị xoá khi bật app |
 | `RUN_FILES_LIMIT` | `10000` | Số dòng file log tối đa lưu cho mỗi run |
 | `TZ` | `Asia/Ho_Chi_Minh` | Múi giờ hiển thị |

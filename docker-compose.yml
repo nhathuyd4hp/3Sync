@@ -7,7 +7,6 @@ services:
     environment:
       DB_PATH: /data/synchub.db
       TZ: Asia/Ho_Chi_Minh
-      MAX_PARALLEL_RUNS: "2"
       RUN_RETENTION_DAYS: "30"
       RUN_FILES_LIMIT: "10000"
       # APP_SECRET: không cần — khoá tự sinh vào /data/app_secret lần đầu bật

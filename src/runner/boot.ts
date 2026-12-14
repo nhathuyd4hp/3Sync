@@ -13,7 +13,7 @@ export function bootApp(): void {
   const now = new Date();
   const rec = recoverOnBoot(db, now);
   purgeOld(db, now, Number(process.env.RUN_RETENTION_DAYS ?? 30));
-  const runner = createRunner(db, { maxParallel: Number(process.env.MAX_PARALLEL_RUNS ?? 2) });
+  const runner = createRunner(db, { maxParallel: 1 }); // không chạy song song: các run xếp hàng, chạy lần lượt
   const timer = setInterval(() => {
     try { runner.tick(); } catch (e) { console.error("[runner] tick lỗi", e); }
   }, 1000);
