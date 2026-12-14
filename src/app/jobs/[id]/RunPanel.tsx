@@ -51,7 +51,7 @@ export function RunPanel({ initial, jobId, mode, thresholdPct, filesLimit }: {
       <section className="flex flex-col gap-5 glass p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">
-            {isDry ? "Dry run" : "Run"} <span className="font-mono">#{run.id}</span>
+            {isDry ? "Chạy thử" : "Run"} <span className="font-mono">#{run.id}</span>
             <span className="font-normal text-muted"> · bắt đầu {formatWhen(run.startedAt ?? run.createdAt)}</span>
           </h2>
           <div className="flex items-center gap-3">
@@ -134,7 +134,7 @@ function Phases({ status, pct, dry }: { status: string; pct: number; dry: boolea
   const failed = ["failed", "cancelled", "partial"].includes(status);
   const items = [
     ["Kiểm tra", status === "blocked" ? "chờ duyệt xoá" : "đếm và so sánh"],
-    ["Chuyển dữ liệu", dry ? "bỏ qua (dry run)" : step >= 1 ? `${pct}%` : "copy / xoá"],
+    ["Chuyển dữ liệu", dry ? "bỏ qua (chạy thử)" : step >= 1 ? `${pct}%` : "copy / xoá"],
     ["Hoàn tất", step === 2 ? (failed ? "có lỗi / đã dừng" : "xong") : ""],
   ];
   return (

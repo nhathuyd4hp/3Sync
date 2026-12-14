@@ -92,7 +92,7 @@ export function finalizeJob(db: DB, jobId: string, approveDelete = false): { run
     if (!job?.draft) throw new ValidationError("job", "Bản nháp này không còn, hãy tạo lại job");
     const dry = tx.select().from(runs).where(and(eq(runs.jobId, jobId), eq(runs.trigger, "dry_run"))).orderBy(desc(runs.id)).get();
     if (dry && (ACTIVE_STATUSES as readonly string[]).includes(dry.status)) throw new RunActiveError();
-    if (dry?.status !== "success") throw new ValidationError("job", "Dry run chưa thành công, hãy xem trước lại");
+    if (dry?.status !== "success") throw new ValidationError("job", "Chạy thử chưa thành công, hãy xem trước lại");
     const guard = checkDeleteGuard({
       mode: job.mode, plannedDelete: dry.plannedDelete ?? 0, dstTotal: dry.dstTotal ?? 0, thresholdPct: job.deleteThresholdPct, approvedDelete: null,
     });

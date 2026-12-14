@@ -4,7 +4,7 @@ Công cụ nội bộ để đồng bộ object giữa các kho S3: Amazon S3, M
 
 - **Copy**: chép file mới và file đã đổi từ nguồn sang đích, không xoá gì ở đích.
 - **Mirror**: làm cho đích giống hệt nguồn. File ở đích mà nguồn không có **sẽ bị xoá**. Nếu số file cần xoá vượt ngưỡng của job (mặc định 5%) thì run dừng lại chờ bạn duyệt.
-- **Dry run**: chạy thử. App so sánh nguồn với đích rồi liệt kê file sẽ chép và file sẽ xoá, nhưng **không ghi hay xoá gì cả**.
+- **Chạy thử** (dry run): App so sánh nguồn với đích rồi liệt kê file sẽ chép và file sẽ xoá, nhưng **không ghi hay xoá gì cả**.
 
 ## Dùng hằng ngày
 
@@ -22,7 +22,7 @@ App chỉ chạy khi bạn bật lên. Không có lịch chạy tự động.
 
 ### Lần đầu dùng
 1. Vào **Connections** → **Thêm connection**, nhập access key và secret của từng kho. Bấm **Kiểm tra kết nối** để thử.
-2. Vào **Sync jobs** → **Tạo sync job**: chọn nguồn, đích, chế độ, rồi xem trước (dry run) trước khi tạo.
+2. Vào **Sync jobs** → **Tạo sync job**: chọn nguồn, đích, chế độ, rồi xem trước (chạy thử) trước khi tạo.
 
 ### MinIO chạy trên chính máy này
 Từ trong container, `localhost` là chính container đó. Vì vậy endpoint phải là `http://host.docker.internal:<port>`, ví dụ `http://host.docker.internal:9000`.

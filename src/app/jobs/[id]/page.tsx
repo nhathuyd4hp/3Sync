@@ -77,7 +77,7 @@ async function JobContent({ params, searchParams }: Pick<PageProps<"/jobs/[id]">
         />
       ) : (
         <section className="glass px-4 py-10 text-center text-muted">
-          Job chưa chạy lần nào. Bấm <b className="text-ink">Dry run</b> để xem trước, hoặc <b className="text-ink">Chạy ngay</b>.
+          Job chưa chạy lần nào. Bấm <b className="text-ink">Chạy thử</b> để xem trước, hoặc <b className="text-ink">Chạy ngay</b>.
         </section>
       )}
 
@@ -102,7 +102,7 @@ function Side({ title, side }: { title: string; side: JobDetail["src"] }) {
 
 function resultText(r: RunRow): string {
   const dur = r.startedAt && r.finishedAt ? ` · ${formatDuration(r.finishedAt.getTime() - r.startedAt.getTime())}` : "";
-  const kind = r.trigger === "dry_run" ? "Dry run · " : "";
+  const kind = r.trigger === "dry_run" ? "Chạy thử · " : "";
   switch (r.status) {
     case "queued": return kind + "Đang chờ";
     case "checking": return kind + "Đang kiểm tra";

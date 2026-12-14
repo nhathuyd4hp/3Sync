@@ -24,7 +24,7 @@ export function JobActions({ jobId, jobName, activeRunId }: { jobId: string; job
             onClick={() => run(() => cancelRun(activeRunId))} />
         ) : (
           <>
-            <Btn pending={pending} icon="flask-conical" label="Dry run" cls={secondary} onClick={() => run(() => dryRun(jobId))} />
+            <Btn pending={pending} icon="flask-conical" label="Chạy thử" cls={secondary} onClick={() => run(() => dryRun(jobId))} />
             <Btn pending={pending} icon="play" label="Chạy ngay" cls="btn btn-primary" onClick={() => run(() => runNow(jobId))} />
           </>
         )}

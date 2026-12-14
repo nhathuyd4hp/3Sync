@@ -19,7 +19,7 @@ type Form = {
   include: string; exclude: string; threshold: string;
 };
 
-const STEPS = [["Nguồn", "Lấy dữ liệu từ đâu"], ["Đích", "Đồng bộ tới đâu"], ["Chế độ & bộ lọc", "Copy, mirror, bộ lọc"], ["Xem trước", "Dry run trước khi tạo"]];
+const STEPS = [["Nguồn", "Lấy dữ liệu từ đâu"], ["Đích", "Đồng bộ tới đâu"], ["Chế độ & bộ lọc", "Copy, mirror, bộ lọc"], ["Xem trước", "Chạy thử trước khi tạo"]];
 const EST_SPEED = 46 * 1024 * 1024; // ước tính thô, như prototype
 const input = "field";
 const label = "flex flex-col gap-1.5 text-[13px] font-semibold text-ink-2";
@@ -103,7 +103,7 @@ export function Wizard({ connections }: { connections: Conn[] }) {
             )}
             <button type="button" onClick={next} disabled={pending}
               className="btn btn-primary">
-              {step === 2 ? "Xem trước (dry run)" : "Tiếp tục"} <Icon name="arrow-right" size={16} />
+              {step === 2 ? "Xem trước (chạy thử)" : "Tiếp tục"} <Icon name="arrow-right" size={16} />
             </button>
           </div>
         )}
@@ -267,7 +267,7 @@ function Preview({ preview, f, connections, back }: { preview: { jobId: string; 
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">Xem trước (dry run)</h2>
+        <h2 className="text-lg font-semibold">Xem trước (chạy thử)</h2>
         <p className="text-muted">Chưa có file nào bị thay đổi. Đây là những gì run đầu tiên sẽ làm.</p>
       </div>
       <div className="flex flex-col gap-1 rounded-[10px] bg-white/40 px-4 py-3 font-mono text-[13px]">
@@ -282,10 +282,10 @@ function Preview({ preview, f, connections, back }: { preview: { jobId: string; 
         </p>
       )}
       {run && run.status === "failed" && (
-        <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">Dry run lỗi: {run.statusReason}. Quay lại để sửa nguồn/đích, hoặc kiểm tra connection.</p>
+        <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">Chạy thử lỗi: {run.statusReason}. Quay lại để sửa nguồn/đích, hoặc kiểm tra connection.</p>
       )}
       {run && run.status === "cancelled" && (
-        <p role="alert" className="rounded-lg bg-[#F2F4F7] px-3 py-2 text-[13px] text-ink-2">Dry run đã dừng: {run.statusReason}. Quay lại rồi bấm xem trước lần nữa.</p>
+        <p role="alert" className="rounded-lg bg-[#F2F4F7] px-3 py-2 text-[13px] text-ink-2">Chạy thử đã dừng: {run.statusReason}. Quay lại rồi bấm xem trước lần nữa.</p>
       )}
 
       {run && run.status === "success" && (

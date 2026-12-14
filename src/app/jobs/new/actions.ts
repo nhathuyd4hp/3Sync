@@ -21,7 +21,7 @@ export async function createJob(jobId: string, approveDelete: boolean): Promise<
   try {
     finalizeJob(getDb(), jobId, approveDelete === true);
   } catch (e) {
-    if (e instanceof RunActiveError) return { error: "Dry run chưa xong, đợi một chút rồi thử lại" };
+    if (e instanceof RunActiveError) return { error: "Chạy thử chưa xong, đợi một chút rồi thử lại" };
     if (e instanceof ValidationError) return { error: e.message };
     throw e;
   }
