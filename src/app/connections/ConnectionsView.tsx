@@ -84,26 +84,26 @@ function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
       <td className="px-4 py-3.5 font-mono text-xs">{c.keyHint}</td>
       <td className="px-4 py-3.5">{c.jobCount} job</td>
       <td className="px-4 py-3.5">
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex flex-col items-start gap-1" data-tip={note?.text || undefined}>
           {pending ? <Chip label="Đang kiểm tra" tone="blue" />
             : c.lastCheckOk === false ? <Chip label="Cần xem lại" tone="red" />
             : c.lastCheckOk ? <Chip label="Hoạt động" tone="green" />
             : <Chip label="Chưa kiểm tra" tone="gray" />}
           {note ? (
-            <span role="status" title={note.text} className={`line-clamp-2 break-all text-xs ${note.ok ? "text-[#067647]" : "text-danger"}`}>{note.text}</span>
+            <span role="status" className={`line-clamp-2 break-all text-xs ${note.ok ? "text-[#067647]" : "text-danger"}`}>{note.text}</span>
           ) : c.lastCheckAt && <span className="text-xs text-muted">{formatWhen(c.lastCheckAt)}</span>}
         </div>
       </td>
       <td className="px-4 py-3.5">
         <div className="flex justify-end gap-1.5">
-          <button type="button" className="btn btn-secondary btn-icon" disabled={pending} title="Kiểm tra kết nối" aria-label={`Kiểm tra ${c.name}`}
+          <button type="button" className="btn btn-secondary btn-icon" disabled={pending} data-tip="Kiểm tra kết nối" data-tip-end aria-label={`Kiểm tra ${c.name}`}
             onClick={() => start(async () => { const r = await checkConnection(c.id); setMsg({ ok: r.ok, text: r.message }); })}>
             <Icon name="plug" size={15} />
           </button>
-          <button type="button" className="btn btn-secondary btn-icon" title="Sửa" aria-label={`Sửa ${c.name}`} onClick={onEdit}>
+          <button type="button" className="btn btn-secondary btn-icon" data-tip="Sửa" data-tip-end aria-label={`Sửa ${c.name}`} onClick={onEdit}>
             <Icon name="pencil" size={15} />
           </button>
-          <button type="button" className="btn btn-danger btn-icon" disabled={pending} title="Xoá" aria-label={`Xoá connection ${c.name}`}
+          <button type="button" className="btn btn-danger btn-icon" disabled={pending} data-tip="Xoá" data-tip-end aria-label={`Xoá connection ${c.name}`}
             onClick={async () => {
               const ok = await confirm({
                 title: `Xoá connection "${c.name}"?`,

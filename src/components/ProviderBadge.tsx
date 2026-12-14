@@ -18,7 +18,7 @@ const NAME: Record<string, string> = { AWS: "AWS S3", Minio: "MinIO", Cloudflare
 export function ProviderLogo({ provider }: { provider: string }) {
   const name = NAME[provider] ?? provider;
   return (
-    <span title={name} className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-white shadow-[inset_0_0_0_1px_rgb(16_24_40/0.08)]">
+    <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-white shadow-[inset_0_0_0_1px_rgb(16_24_40/0.08)]">
       {hasBrandLogo(provider) ? <BrandLogo brand={provider} size={12} /> : <Icon name="server" size={12} />}
       <span className="sr-only">{name}</span>
     </span>

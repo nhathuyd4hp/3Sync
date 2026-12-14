@@ -33,7 +33,7 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
   const fieldErr = (f: string) => err?.field === f && <span id={`${f}-err`} className="text-[13px] font-normal text-danger">{err.message}</span>;
 
   return (
-    <form action={(fd) => submit(fd, false)}
+    <form noValidate action={(fd) => submit(fd, false)}
       className="glass flex flex-col gap-5 p-5 sm:p-6">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold">{initial ? `Sửa ${initial.name}` : "Thêm connection S3"}</h2>
@@ -45,7 +45,7 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           {PROVIDERS.map(([v, text]) => (
             <label key={v} className={`flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-[10px] px-3 text-[13px] ${provider === v ? "bg-primary-soft/80 font-semibold text-primary-dark shadow-[inset_0_0_0_1.5px_var(--color-primary)]" : "bg-white/60 shadow-[inset_0_0_0_1px_rgb(16_24_40/0.1)] hover:bg-white"}`}>
-              <input type="radio" name="provider" value={v} checked={provider === v} className="accent-primary"
+              <input type="radio" name="provider" value={v} checked={provider === v} className="radio"
                 onChange={() => { setProvider(v); if (v === "Minio") setPathStyle(true); }} />
               {text}
             </label>
@@ -57,7 +57,8 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
         {fieldErr("name")}
       </label>
       <label className={label}>Region
-        <input name="region" defaultValue={initial?.region ?? (provider === "Cloudflare" ? "auto" : "us-east-1")} required className={`${input} font-mono`} />
+        <input name="region" defaultValue={initial?.region ?? (provider === "Cloudflare" ? "auto" : "us-east-1")} required className={`${input} font-mono`} aria-describedby="region-err" />
+        {fieldErr("region")}
       </label>
       {provider !== "AWS" && (
         <>
@@ -67,7 +68,7 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
             {fieldErr("endpoint")}
           </label>
           <label className="flex items-center gap-2 self-end text-sm text-ink-2 sm:h-9">
-            <input type="checkbox" name="pathStyle" checked={pathStyle} onChange={(e) => setPathStyle(e.target.checked)} className="size-4 accent-primary" />
+            <input type="checkbox" name="pathStyle" checked={pathStyle} onChange={(e) => setPathStyle(e.target.checked)} className="check" />
             Path-style URL
           </label>
         </>
@@ -83,13 +84,13 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
         {fieldErr("secretAccessKey")}
       </label>
       </div>
-      {err && !["name", "endpoint", "accessKeyId", "secretAccessKey"].includes(err.field) && (
+      {err && !["name", "region", "endpoint", "accessKeyId", "secretAccessKey"].includes(err.field) && (
         <p role="alert" className="text-[13px] text-danger">{err.message}</p>
       )}
       {check && <p role="status" className={`break-all text-[13px] ${check.ok ? "text-[#067647]" : "text-danger"}`}>{check.message}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" disabled={pending}
-          onClick={(e) => { const f = e.currentTarget.form!; if (f.reportValidity()) submit(new FormData(f), true); }}
+          onClick={(e) => { submit(new FormData(e.currentTarget.form!), true); }}
           className="btn btn-secondary">
           {pending ? "Đang xử lý…" : "Kiểm tra kết nối"}
         </button>

@@ -137,9 +137,9 @@ function JobsTable({ rows, now }: { rows: JobRow[]; now: Date }) {
                 </th>
                 {[r.src, r.dst].map((e, i) => (
                   <td key={i} className="px-4 py-3.5">
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2" data-tip={s3Url(e.bucket, e.prefix)}>
                       <ProviderLogo provider={e.provider} />
-                      <span className="truncate font-mono text-xs" title={s3Url(e.bucket, e.prefix)}>{s3Url(e.bucket, e.prefix)}</span>
+                      <span className="truncate font-mono text-xs">{s3Url(e.bucket, e.prefix)}</span>
                     </div>
                   </td>
                 ))}

@@ -6,7 +6,9 @@ import { formatBytes, formatCount, formatDuration } from "@/lib/format";
 import { ACTIVE, type RunData } from "@/lib/run-view";
 import type { JobInput } from "@/server/jobs";
 import { Icon } from "@/components/icons/Icon";
-import { ProviderBadge, s3Url } from "@/components/ProviderBadge";
+import { ProviderBadge, ProviderLogo, s3Url } from "@/components/ProviderBadge";
+import { Select } from "@/components/Select";
+import { NumberField } from "@/components/NumberField";
 import { createJob, startPreview } from "./actions";
 
 type Conn = { id: number; name: string; provider: string; region: string; endpoint: string | null };
@@ -125,17 +127,19 @@ function Endpoint({ side, f, set, errors, connections }: FieldProps & { side: "s
         <p className="text-muted">{side === "src" ? "Dữ liệu được đọc từ đây." : "Dữ liệu được ghi vào đây. Với Mirror, file ở đây không còn ở nguồn sẽ bị xoá."}</p>
       </div>
       {overlapErr && <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">{overlapErr}</p>}
-      <label className={label}>
+      <div className={label}>
         <span className="flex flex-wrap items-center justify-between gap-2">
-          Connection <Link href="/connections" className="font-semibold text-primary hover:text-primary-dark">+ Thêm connection S3</Link>
+          <span id={`${side}Conn-label`}>Connection</span> <Link href="/connections" className="font-semibold text-primary hover:text-primary-dark">+ Thêm connection S3</Link>
         </span>
-        <select value={f[k("Conn")]} onChange={(e) => set(k("Conn"), e.target.value)} className={input} aria-describedby={`${side}ConnectionId-err`}>
-          {connections.map((c) => (
-            <option key={c.id} value={c.id}>{c.name} · {c.endpoint ?? c.region}</option>
-          ))}
-        </select>
+        <Select value={f[k("Conn")]} onChange={(v) => set(k("Conn"), v)} labelledBy={`${side}Conn-label`}
+          describedBy={`${side}ConnectionId-err`} invalid={!!errors[`${side}ConnectionId`]}
+          options={connections.map((c) => ({
+            value: String(c.id),
+            label: <><ProviderLogo provider={c.provider} /><span className="font-semibold text-ink">{c.name}</span>
+              <span className="truncate font-mono text-xs font-normal text-muted">{c.endpoint ?? c.region}</span></>,
+          }))} />
         <Err id={`${side}ConnectionId-err`} msg={errors[`${side}ConnectionId`]} />
-      </label>
+      </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className={label}>
           Bucket
@@ -158,7 +162,7 @@ function Radio<T extends string>({ name, value, current, onPick, title, desc }: 
   const on = value === current;
   return (
     <label className={`flex cursor-pointer gap-3 rounded-[10px] border p-3.5 ${on ? "border-2 border-primary bg-primary-soft/70" : "border-[#D0D5DD]/80 hover:bg-white"}`}>
-      <input type="radio" name={name} value={value} checked={on} onChange={() => onPick(value)} className="mt-0.5 size-4 accent-primary" />
+      <input type="radio" name={name} value={value} checked={on} onChange={() => onPick(value)} className="radio mt-0.5" />
       <span className="flex flex-col gap-0.5">
         <span className="font-semibold">{title}</span>
         {desc && <span className="text-[13px] text-muted">{desc}</span>}
@@ -199,13 +203,13 @@ function Options({ f, set, errors }: FieldProps) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className={label}>
           Số luồng song song
-          <input type="number" min={1} max={64} value={f.transfers} onChange={(e) => set("transfers", e.target.value)} className={input} aria-describedby="transfers-err" />
+          <NumberField min={1} max={64} value={f.transfers} onChange={(v) => set("transfers", v)} describedBy="transfers-err" invalid={!!errors.transfers} />
           <Err id="transfers-err" msg={errors.transfers} />
         </label>
         {f.mode === "mirror" && (
           <label className={label}>
             Ngưỡng bảo vệ xoá (%)
-            <input type="number" min={0} max={100} step="0.1" value={f.threshold} onChange={(e) => set("threshold", e.target.value)} className={input} aria-describedby="thr-err" />
+            <NumberField min={0} max={100} value={f.threshold} onChange={(v) => set("threshold", v)} suffix="%" describedBy="thr-err" invalid={!!errors.deleteThresholdPct} />
             <span className="text-xs font-normal text-muted">Xoá nhiều hơn ngưỡng này → run dừng lại, chờ bạn duyệt.</span>
             <Err id="thr-err" msg={errors.deleteThresholdPct} />
           </label>
