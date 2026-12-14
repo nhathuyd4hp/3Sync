@@ -9,7 +9,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --fetch-retries=5 --fetch-retry-maxtimeout=120000
 COPY . .
-RUN npm run build && npm prune --omit=dev
+RUN npm run build
 
 FROM node:24-bookworm-slim
 RUN apt-get update \
@@ -19,14 +19,15 @@ RUN apt-get update \
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 \
-    TZ=Asia/Ho_Chi_Minh DB_PATH=/data/synchub.db
-COPY --from=build --chown=node:node /app/package.json /app/next.config.ts ./
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/.next ./.next
+    TZ=Asia/Ho_Chi_Minh DB_PATH=/data/synchub.db \
+    HOSTNAME=0.0.0.0
+# output: "standalone" — server.js + đúng các file trong node_modules mà app dùng
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/drizzle ./drizzle
 USER node
 VOLUME /data
 EXPOSE 3000
 # chạy node trực tiếp (không qua npm) để SIGTERM tới thẳng app → huỷ run đang chạy cho gọn
-CMD ["node", "node_modules/next/dist/bin/next", "start"]
+CMD ["node", "server.js"]
