@@ -135,7 +135,7 @@ function History({ runs, jobId, selectedId, now }: { runs: RunRow[]; jobId: stri
               <tr key={r.id} className={r.id === selectedId ? "[&>*]:bg-primary-soft" : ""}>
                 <th scope="row" className="px-4 py-2.5 font-normal">
                   <Link href={`/jobs/${jobId}?run=${r.id}`} scroll={false} aria-current={r.id === selectedId ? "true" : undefined}
-                    className="inline-flex min-h-11 items-center font-mono font-semibold text-primary hover:text-primary-dark">#{r.id}</Link>
+                    className="inline-flex items-center font-mono font-semibold text-primary hover:text-primary-dark">#{r.id}</Link>
                 </th>
                 <td className="px-4 py-2.5">{formatWhen(r.startedAt ?? r.createdAt, now)}</td>
                 <td className="px-4 py-2.5">{r.trigger === "dry_run" || r.status === "blocked" ? "—" : formatCount(r.copied + r.deleted)}</td>

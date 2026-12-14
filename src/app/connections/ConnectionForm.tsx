@@ -3,7 +3,7 @@ import { useState, useTransition } from "react";
 import type { ConnJson } from "./ConnectionsView";
 import { checkConnection, saveConnection } from "./actions";
 
-const input = "h-11 w-full rounded-lg border border-[#D0D5DD]/80 bg-white/70 px-3 text-ink placeholder:text-[#98A2B3] focus:outline-2 focus:outline-[#84ADFF]";
+const input = "field";
 const label = "flex flex-col gap-1.5 text-sm font-medium text-ink-2";
 const PROVIDERS = [
   ["AWS", "AWS S3"],
@@ -34,20 +34,17 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
 
   return (
     <form action={(fd) => submit(fd, false)}
-      className="flex min-w-0 flex-[1_1_360px] flex-col gap-4 glass p-5">
+      className="glass flex flex-col gap-5 p-5 sm:p-6">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold">{initial ? `Sửa ${initial.name}` : "Thêm connection S3"}</h2>
-        <button type="button" onClick={onClose} className="h-11 px-2 text-sm text-muted hover:text-ink">Đóng</button>
+        <button type="button" onClick={onClose} className="btn btn-ghost">Đóng</button>
       </div>
-      <label className={label}>Tên
-        <input name="name" defaultValue={initial?.name} required className={`${input} font-mono`} placeholder="aws-backup" aria-describedby="name-err" />
-        {fieldErr("name")}
-      </label>
-      <fieldset className="flex flex-col gap-1.5">
+      <div className="grid gap-4 sm:grid-cols-2">
+      <fieldset className="flex flex-col gap-1.5 sm:col-span-2">
         <legend className="mb-1.5 text-sm font-medium text-ink-2">Nhà cung cấp</legend>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           {PROVIDERS.map(([v, text]) => (
-            <label key={v} className={`flex h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${provider === v ? "border-2 border-primary bg-primary-soft/70 font-semibold" : "border-[#D0D5DD]/80"}`}>
+            <label key={v} className={`flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-[10px] px-3 text-[13px] ${provider === v ? "bg-primary-soft/80 font-semibold text-primary-dark shadow-[inset_0_0_0_1.5px_var(--color-primary)]" : "bg-white/60 shadow-[inset_0_0_0_1px_rgb(16_24_40/0.1)] hover:bg-white"}`}>
               <input type="radio" name="provider" value={v} checked={provider === v} className="accent-primary"
                 onChange={() => { setProvider(v); if (v === "Minio") setPathStyle(true); }} />
               {text}
@@ -55,6 +52,10 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
           ))}
         </div>
       </fieldset>
+      <label className={label}>Tên
+        <input name="name" defaultValue={initial?.name} required className={`${input} font-mono`} placeholder="aws-backup" aria-describedby="name-err" />
+        {fieldErr("name")}
+      </label>
       <label className={label}>Region
         <input name="region" defaultValue={initial?.region ?? (provider === "Cloudflare" ? "auto" : "us-east-1")} required className={`${input} font-mono`} />
       </label>
@@ -65,7 +66,7 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
               placeholder={provider === "Cloudflare" ? "https://<account>.r2.cloudflarestorage.com" : "http://10.0.0.21:9000"} aria-describedby="endpoint-err" />
             {fieldErr("endpoint")}
           </label>
-          <label className="flex items-center gap-2 text-sm text-ink-2">
+          <label className="flex items-center gap-2 self-end text-sm text-ink-2 sm:h-9">
             <input type="checkbox" name="pathStyle" checked={pathStyle} onChange={(e) => setPathStyle(e.target.checked)} className="size-4 accent-primary" />
             Path-style URL
           </label>
@@ -81,6 +82,7 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
           placeholder={initial ? "Để trống = giữ nguyên" : ""} aria-describedby="secretAccessKey-err" />
         {fieldErr("secretAccessKey")}
       </label>
+      </div>
       {err && !["name", "endpoint", "accessKeyId", "secretAccessKey"].includes(err.field) && (
         <p role="alert" className="text-[13px] text-danger">{err.message}</p>
       )}
@@ -88,10 +90,10 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" disabled={pending}
           onClick={(e) => { const f = e.currentTarget.form!; if (f.reportValidity()) submit(new FormData(f), true); }}
-          className="h-11 rounded-lg border border-[#D0D5DD]/80 bg-white/70 px-4 font-semibold text-ink-2 hover:bg-white disabled:opacity-50">
+          className="btn btn-secondary">
           {pending ? "Đang xử lý…" : "Kiểm tra kết nối"}
         </button>
-        <button type="submit" disabled={pending} className="h-11 rounded-lg bg-primary px-4.5 font-semibold text-white hover:bg-primary-dark disabled:opacity-50">Lưu</button>
+        <button type="submit" disabled={pending} className="btn btn-primary">Lưu</button>
       </div>
     </form>
   );

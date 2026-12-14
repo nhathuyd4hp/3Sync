@@ -15,12 +15,12 @@ const TABS: [Tab, string][] = [["all", "Tất cả"], ["running", "Đang chạy"
 export default function JobsPage(props: PageProps<"/">) {
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[26px] font-bold tracking-tight">Sync jobs</h1>
           <p className="text-muted">Đồng bộ dữ liệu giữa các kho lưu trữ. Hiện hỗ trợ Amazon S3 và S3-compatible (MinIO, R2).</p>
         </div>
-        <Link href="/jobs/new" className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4.5 font-semibold text-white hover:bg-primary-dark">
+        <Link href="/jobs/new" className="btn btn-primary">
           <Icon name="plus" size={16} /> Tạo sync job
         </Link>
       </div>
@@ -54,15 +54,15 @@ async function JobsContent({ searchParams }: { searchParams: PageProps<"/">["sea
 
       <section className="flex flex-col overflow-hidden glass">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
-          <nav className="flex gap-1 rounded-lg bg-[#F2F4F7] p-[3px]" aria-label="Lọc job">
+          <nav className="flex gap-0.5 rounded-[11px] bg-[rgb(16_24_40/0.05)] p-[3px]" aria-label="Lọc job">
             {TABS.map(([t, label]) => (
               <Link key={t} href={href(t)} aria-current={t === tab ? "page" : undefined}
-                className={`flex min-h-9 items-center rounded-md px-3 text-[13px] font-semibold ${t === tab ? "bg-white/70 text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+                className={`flex h-7 items-center rounded-lg px-3 text-[13px] font-semibold ${t === tab ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
                 {label} · {counts[t]}
               </Link>
             ))}
           </nav>
-          <form action="/" className="flex h-10 min-w-0 flex-[0_1_300px] items-center gap-2 rounded-lg border border-[#D0D5DD]/80 px-3 text-muted">
+          <form action="/" className="field flex min-w-0 flex-[0_1_300px] items-center gap-2 text-muted focus-within:bg-white focus-within:shadow-[inset_0_0_0_1px_var(--color-primary),0_0_0_3px_rgb(21_94_239/0.15)]">
             {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
             <Icon name="search" size={16} />
             <label htmlFor="q" className="sr-only">Tìm job</label>
@@ -90,7 +90,7 @@ function Empty({ filtered }: { filtered: boolean }) {
     <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
       <span className="text-base font-semibold">{filtered ? "Không có job nào khớp" : "Chưa có job nào"}</span>
       {!filtered && (
-        <Link href="/jobs/new" className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-white hover:bg-primary-dark">
+        <Link href="/jobs/new" className="btn btn-primary">
           <Icon name="plus" size={16} /> Tạo sync job
         </Link>
       )}
@@ -112,13 +112,14 @@ function JobsTable({ rows, now }: { rows: JobRow[]; now: Date }) {
   const th = "bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
   return (
     <div className="overflow-x-auto">
-      <table className="t min-w-[860px]">
+      <table className="t min-w-[920px]">
         <thead>
           <tr>
-            <th scope="col" className={`${th} w-[24%]`}>Job</th>
-            <th scope="col" className={`${th} w-[34%]`}>Nguồn → Đích</th>
-            <th scope="col" className={`${th} w-[9%]`}>Chế độ</th>
-            <th scope="col" className={`${th} w-[17%]`}>Lần chạy gần nhất</th>
+            <th scope="col" className={`${th} w-[20%]`}>Job</th>
+            <th scope="col" className={`${th} w-[20%]`}>Nguồn</th>
+            <th scope="col" className={`${th} w-[20%]`}>Đích</th>
+            <th scope="col" className={`${th} w-[8%]`}>Chế độ</th>
+            <th scope="col" className={`${th} w-[16%]`}>Lần chạy gần nhất</th>
             <th scope="col" className={`${th} w-[12%]`}>Trạng thái</th>
             <th scope="col" className={`${th} w-[4%]`}><span className="sr-only">Mở</span></th>
           </tr>
@@ -134,12 +135,14 @@ function JobsTable({ rows, now }: { rows: JobRow[]; now: Date }) {
                     <span className="font-mono text-xs text-muted">{r.id}</span>
                   </div>
                 </th>
-                <td className="px-4 py-3.5">
-                  <div className="flex flex-col gap-1 font-mono text-xs">
-                    <span className="flex items-center gap-1.5"><ProviderBadge provider={r.src.provider} /> {s3Url(r.src.bucket, r.src.prefix)}</span>
-                    <span className="flex items-center gap-1.5"><ProviderBadge provider={r.dst.provider} /> {s3Url(r.dst.bucket, r.dst.prefix)}</span>
-                  </div>
-                </td>
+                {[r.src, r.dst].map((e, i) => (
+                  <td key={i} className="px-4 py-3.5">
+                    <div className="flex flex-col items-start gap-1">
+                      <span className="break-all font-mono text-xs">{s3Url(e.bucket, e.prefix)}</span>
+                      <ProviderBadge provider={e.provider} />
+                    </div>
+                  </td>
+                ))}
                 <td className="px-4 py-3.5">{r.mode === "mirror" ? "Mirror" : "Copy"}</td>
                 <td className="px-4 py-3.5">
                   <div className="flex flex-col gap-0.5">

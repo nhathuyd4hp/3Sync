@@ -14,7 +14,7 @@ export function NavLinks({ path = "" }: { path?: string }) {
     const active = !!path && l.active(path);
     return (
       <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}
-        className={`flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 ${active ? "bg-primary-soft font-semibold text-primary-dark" : "text-ink-2 hover:bg-[#F2F4F7] hover:text-ink"}`}>
+        className={`flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] ${active ? "bg-primary-soft font-semibold text-primary-dark" : "text-ink-2 hover:bg-[#F2F4F7] hover:text-ink"}`}>
         <Icon name={l.icon} />
         {l.label}
       </Link>

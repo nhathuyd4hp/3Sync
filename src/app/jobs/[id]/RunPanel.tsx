@@ -94,7 +94,7 @@ export function RunPanel({ initial, jobId, mode, thresholdPct, filesLimit }: {
               </span>
               <button type="button" disabled={pending}
                 onClick={() => start(async () => { const r = await approveAndRun(jobId, run.id); if (r.error) setError(r.error); })}
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#DC6803] px-4 font-semibold text-white hover:bg-[#B54708] disabled:opacity-50">
+                className="btn btn-warn">
                 Chạy và cho phép xoá {formatCount(run.plannedDelete)} file
               </button>
             </div>
@@ -114,10 +114,10 @@ export function RunPanel({ initial, jobId, mode, thresholdPct, filesLimit }: {
       <section className="flex flex-col overflow-hidden glass">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h2 className="text-base font-semibold">File log</h2>
-          <div className="flex gap-1 rounded-lg bg-[#F2F4F7] p-[3px]" role="group" aria-label="Lọc file log">
+          <div className="flex gap-0.5 rounded-[11px] bg-[rgb(16_24_40/0.05)] p-[3px]" role="group" aria-label="Lọc file log">
             {OPS.map(([o, label]) => (
               <button key={o} type="button" aria-pressed={o === op} onClick={() => setOp(o)}
-                className={`min-h-9 rounded-md px-3 text-[13px] font-semibold ${o === op ? "bg-white/70 text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+                className={`h-7 rounded-lg px-3 text-[13px] font-semibold ${o === op ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
                 {label}
               </button>
             ))}
