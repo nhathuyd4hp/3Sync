@@ -6,7 +6,7 @@ import { jobCounts, listJobs, type JobRow } from "@/server/jobs";
 import { dashboardStats } from "@/server/runs";
 import { formatBytes, formatCount, formatWhen } from "@/lib/format";
 import { StatusChip } from "@/components/StatusChip";
-import { ProviderBadge, s3Url } from "@/components/ProviderBadge";
+import { ProviderLogo, s3Url } from "@/components/ProviderBadge";
 import { Icon } from "@/components/icons/Icon";
 
 type Tab = "all" | "running" | "failed";
@@ -109,7 +109,7 @@ function lastRunNote(r: JobRow): { text: string; danger?: boolean } | null {
 }
 
 function JobsTable({ rows, now }: { rows: JobRow[]; now: Date }) {
-  const th = "bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
+  const th = "whitespace-nowrap bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
   return (
     <div className="overflow-x-auto">
       <table className="t min-w-[920px]">
@@ -137,9 +137,9 @@ function JobsTable({ rows, now }: { rows: JobRow[]; now: Date }) {
                 </th>
                 {[r.src, r.dst].map((e, i) => (
                   <td key={i} className="px-4 py-3.5">
-                    <div className="flex flex-col items-start gap-1">
-                      <span className="break-all font-mono text-xs">{s3Url(e.bucket, e.prefix)}</span>
-                      <ProviderBadge provider={e.provider} />
+                    <div className="flex min-w-0 items-center gap-2">
+                      <ProviderLogo provider={e.provider} />
+                      <span className="truncate font-mono text-xs" title={s3Url(e.bucket, e.prefix)}>{s3Url(e.bucket, e.prefix)}</span>
                     </div>
                   </td>
                 ))}

@@ -3,7 +3,7 @@ import { useState, useTransition } from "react";
 import type { ConnectionView } from "@/server/connections";
 import { formatWhen } from "@/lib/format";
 import { Icon } from "@/components/icons/Icon";
-import { ProviderBadge } from "@/components/ProviderBadge";
+import { ProviderLogo } from "@/components/ProviderBadge";
 import { Chip } from "@/components/StatusChip";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { ConnectionForm } from "./ConnectionForm";
@@ -12,7 +12,7 @@ import { checkConnection, removeConnection } from "./actions";
 export type ConnJson = Omit<ConnectionView, "lastCheckAt"> & { lastCheckAt: string | null };
 
 const PROVIDER_NAME: Record<string, string> = { AWS: "AWS", Minio: "MinIO", Cloudflare: "Cloudflare R2", Other: "S3-compatible" };
-const th = "bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
+const th = "whitespace-nowrap bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
 
 export function ConnectionsView({ connections }: { connections: ConnJson[] }) {
   const [editing, setEditing] = useState<ConnJson | "new" | null>(connections.length ? null : "new");
@@ -70,9 +70,9 @@ function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
   return (
     <tr>
       <th scope="row" className="px-4 py-3.5 font-normal">
-        <div className="flex flex-col items-start gap-1">
-          <span className="font-semibold text-ink">{c.name}</span>
-          <ProviderBadge provider={c.provider} />
+        <div className="flex min-w-0 items-center gap-2">
+          <ProviderLogo provider={c.provider} />
+          <span className="truncate font-semibold text-ink">{c.name}</span>
         </div>
       </th>
       <td className="px-4 py-3.5">

@@ -12,4 +12,17 @@ export function ProviderBadge({ provider }: { provider: string }) {
   );
 }
 
+const NAME: Record<string, string> = { AWS: "AWS S3", Minio: "MinIO", Cloudflare: "Cloudflare R2", Other: "S3-compatible" };
+
+/** Chỉ logo (dùng trong bảng, cạnh đường dẫn); tên nhà cung cấp ở tooltip và cho trình đọc màn hình. */
+export function ProviderLogo({ provider }: { provider: string }) {
+  const name = NAME[provider] ?? provider;
+  return (
+    <span title={name} className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-white shadow-[inset_0_0_0_1px_rgb(16_24_40/0.08)]">
+      {hasBrandLogo(provider) ? <BrandLogo brand={provider} size={12} /> : <Icon name="server" size={12} />}
+      <span className="sr-only">{name}</span>
+    </span>
+  );
+}
+
 export const s3Url = (bucket: string, prefix: string) => `s3://${bucket}/${prefix ? prefix + "/" : ""}`;

@@ -172,7 +172,7 @@ const RESULT = { ok: "OK", error: "Lỗi", planned: "Dự kiến" };
 
 function FileTable({ data, filesLimit }: { data: RunData; filesLimit: number }) {
   const { run, files } = data;
-  const th = "bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
+  const th = "whitespace-nowrap bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
   if (!files.length)
     return <p className="px-4 py-8 text-center text-muted">{ACTIVE.includes(run.status) ? "Chưa có file nào." : "Không có file nào trong mục này."}</p>;
   const truncated = run.copied + run.deleted > filesLimit;

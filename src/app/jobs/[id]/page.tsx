@@ -116,7 +116,7 @@ function resultText(r: RunRow): string {
 }
 
 function History({ runs, jobId, selectedId, now }: { runs: RunRow[]; jobId: string; selectedId?: number; now: Date }) {
-  const th = "bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
+  const th = "whitespace-nowrap bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
   return (
     <section className="flex flex-col overflow-hidden glass">
       <h2 className="border-b border-line px-4 py-3.5 text-base font-semibold">Lịch sử run</h2>
