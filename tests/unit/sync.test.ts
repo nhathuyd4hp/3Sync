@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { remoteEnv, remotePath } from "@/sync/remote";
+import { remoteEnv, remotePath, syncPairs } from "@/sync/remote";
 import { filterArgs, syncArgs, type SyncSpec } from "@/sync/args";
 import { parseLogLine, type LogEvent } from "@/sync/log";
 import { checkDeleteGuard } from "@/sync/guard";
@@ -139,5 +139,20 @@ describe("overlaps", () => {
   it("khác connection hoặc bucket", () => {
     expect(overlaps(e(1, "b", "a"), e(2, "b", "a"))).toBe(false);
     expect(overlaps(e(1, "b", "a"), e(1, "c", "a"))).toBe(false);
+  });
+});
+
+describe("syncPairs", () => {
+  const job = { srcBucket: "", srcPrefix: "", dstBucket: "", dstPrefix: "", srcBuckets: [] as string[] };
+  it("một bucket: một cặp, không gắn tên bucket", () => {
+    expect(syncPairs({ ...job, srcBucket: "a", srcPrefix: "p", dstBucket: "b" })).toEqual([{ bucket: null, src: "src:a/p", dst: "dst:b" }]);
+  });
+  it("nhiều bucket: bucket cùng tên ở đích, prefix áp cho từng bucket", () => {
+    expect(syncPairs({ ...job, srcBuckets: ["x", "y"], srcPrefix: "2026", dstPrefix: "bk" })).toEqual([
+      { bucket: "x", src: "src:x/2026", dst: "dst:x/bk" }, { bucket: "y", src: "src:y/2026", dst: "dst:y/bk" },
+    ]);
+  });
+  it('"*": lấy mọi bucket đang có ở nguồn', () => {
+    expect(syncPairs({ ...job, srcBuckets: ["*"] }, ["m", "n"]).map((p) => p.bucket)).toEqual(["m", "n"]);
   });
 });

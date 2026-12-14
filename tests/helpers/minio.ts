@@ -22,8 +22,7 @@ function rclone(n: "a" | "b", args: string[]): string {
 }
 
 /** Tạo bucket tên ngẫu nhiên và ghi các file vào đó. */
-export async function freshBucket(n: "a" | "b", files: Record<string, string>): Promise<string> {
-  const bucket = `t-${randomBytes(6).toString("hex")}`;
+export async function freshBucket(n: "a" | "b", files: Record<string, string>, bucket = `t-${randomBytes(6).toString("hex")}`): Promise<string> {
   rclone(n, ["mkdir", `chk:${bucket}`]);
   if (Object.keys(files).length) {
     const dir = mkdtempSync(path.join(tmpdir(), "synchub-src-"));

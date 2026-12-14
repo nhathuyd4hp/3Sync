@@ -6,15 +6,16 @@ import { formatBytes, formatCount, formatDuration } from "@/lib/format";
 import { ACTIVE, type RunData } from "@/lib/run-view";
 import type { JobInput } from "@/server/jobs";
 import { Icon } from "@/components/icons/Icon";
-import { ProviderBadge, ProviderLogo, s3Url } from "@/components/ProviderBadge";
+import { bucketsLabel, ProviderBadge, ProviderLogo, s3Url } from "@/components/ProviderBadge";
 import { Select } from "@/components/Select";
 import { NumberField } from "@/components/NumberField";
 import { Combobox } from "@/components/Combobox";
+import { BucketChecklist } from "@/components/BucketChecklist";
 import { createJob, fetchBuckets, startPreview } from "./actions";
 
 type Conn = { id: number; name: string; provider: string; region: string; endpoint: string | null };
 type Form = {
-  srcConn: string; srcBucket: string; srcPrefix: string; dstConn: string; dstBucket: string; dstPrefix: string;
+  srcConn: string; srcBucket: string; srcBuckets: string[]; srcAll: boolean; srcPrefix: string; dstConn: string; dstBucket: string; dstPrefix: string;
   name: string; mode: "copy" | "mirror"; transfers: string;
   include: string; exclude: string; threshold: string;
 };
@@ -27,11 +28,14 @@ const label = "flex flex-col gap-1.5 text-[13px] font-semibold text-ink-2";
 /** Lỗi ở field nào thì quay về bước chứa field đó. */
 const stepOf = (field: string) => (field.startsWith("src") ? 0 : field.startsWith("dst") ? 1 : 2);
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+/** Nhiều bucket (tick ≥ 2 hoặc "Tất cả"): mỗi bucket sang bucket cùng tên ở đích. */
+const isMulti = (f: Form) => f.srcAll || f.srcBuckets.length > 1;
+const trimSlash = (p: string) => p.replace(/^\/+|\/+$/g, "");
 
 export function Wizard({ connections }: { connections: Conn[] }) {
   const [step, setStep] = useState(0);
   const [f, setF] = useState<Form>({
-    srcConn: String(connections[0]?.id ?? ""), srcBucket: "", srcPrefix: "",
+    srcConn: String(connections[0]?.id ?? ""), srcBucket: "", srcBuckets: [], srcAll: false, srcPrefix: "",
     dstConn: String(connections[1]?.id ?? connections[0]?.id ?? ""), dstBucket: "", dstPrefix: "",
     name: "", mode: "copy", transfers: "8", include: "", exclude: "", threshold: "5",
   });
@@ -53,8 +57,9 @@ export function Wizard({ connections }: { connections: Conn[] }) {
 
   const toInput = (): JobInput => ({
     name: f.name.trim(), mode: f.mode,
-    src: { connectionId: Number(f.srcConn), bucket: f.srcBucket, prefix: f.srcPrefix },
+    src: { connectionId: Number(f.srcConn), bucket: f.srcBuckets.length === 1 ? f.srcBuckets[0] : f.srcBucket, prefix: f.srcPrefix },
     dst: { connectionId: Number(f.dstConn), bucket: f.dstBucket, prefix: f.dstPrefix },
+    buckets: f.srcAll ? ["*"] : f.srcBuckets.length > 1 ? f.srcBuckets : undefined,
     transfers: Number(f.transfers), deleteThresholdPct: Number(f.threshold),
     include: lines(f.include), exclude: lines(f.exclude),
   });
@@ -142,7 +147,10 @@ function Endpoint({ side, f, set, errors, connections }: FieldProps & { side: "s
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span id={`${side}Conn-label`}>Connection</span> <Link href="/connections" className="font-semibold text-primary hover:text-primary-dark">+ Thêm connection S3</Link>
         </span>
-        <Select value={f[k("Conn")]} onChange={(v) => set(k("Conn"), v)} labelledBy={`${side}Conn-label`}
+        <Select value={f[k("Conn")]} onChange={(v) => {
+          set(k("Conn"), v);
+          if (side === "src") { set("srcBuckets", []); set("srcAll", false); }
+        }} labelledBy={`${side}Conn-label`}
           describedBy={`${side}ConnectionId-err`} invalid={!!errors[`${side}ConnectionId`]}
           options={connections.map((c) => ({
             value: String(c.id),
@@ -151,8 +159,31 @@ function Endpoint({ side, f, set, errors, connections }: FieldProps & { side: "s
           }))} />
         <Err id={`${side}ConnectionId-err`} msg={errors[`${side}ConnectionId`]} />
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {side === "src" && loaded?.list && (
         <div className={label}>
+          <span id="srcBucket-label" className="flex flex-wrap items-center justify-between gap-2">
+            Bucket
+            <span className="text-xs font-normal text-muted">
+              {f.srcAll ? "Tất cả bucket" : f.srcBuckets.length ? `Đã chọn ${f.srcBuckets.length}` : "Chọn một hoặc nhiều bucket"}
+            </span>
+          </span>
+          <BucketChecklist id="srcBucket" buckets={loaded.list} selected={f.srcBuckets} all={f.srcAll}
+            onChange={(v) => set("srcBuckets", v)} onAll={(v) => set("srcAll", v)}
+            invalid={!!errors.srcBucket} describedBy="srcBucket-err" />
+          <Err id="srcBucket-err" msg={errors.srcBucket} />
+        </div>
+      )}
+      {side === "dst" && isMulti(f) && (
+        <p className="flex items-start gap-2 rounded-[10px] bg-white/50 px-3.5 py-3 text-[13px] text-ink-2">
+          <Icon name="info" size={16} className="mt-px shrink-0 text-primary" />
+          <span>
+            Mỗi bucket nguồn được ghi vào <b>bucket cùng tên</b> ở đích; bucket chưa có sẽ được tạo với cấu hình mặc định.
+            {connections.find((c) => String(c.id) === f.dstConn)?.provider === "AWS" && " Tên bucket trên AWS là duy nhất toàn cầu: tên đã có người dùng sẽ báo lỗi."}
+          </span>
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {!(side === "src" ? loaded?.list : isMulti(f)) && <div className={label}>
           <label htmlFor={`${side}Bucket`}>Bucket</label>
           <Combobox id={`${side}Bucket`} value={f[k("Bucket")]} onChange={(v) => set(k("Bucket"), v)}
             options={loaded?.list ?? []} placeholder={loaded ? "Chọn hoặc gõ tên bucket" : "Đang tải bucket…"}
@@ -160,12 +191,12 @@ function Endpoint({ side, f, set, errors, connections }: FieldProps & { side: "s
             invalid={!!errors[`${side}Bucket`]} describedBy={`${side}Bucket-err ${side}Bucket-hint`} />
           {loaded?.error && <span id={`${side}Bucket-hint`} className="text-xs font-normal text-[#B54708]">Không liệt kê được bucket ({loaded.error}) — gõ tên bucket.</span>}
           <Err id={`${side}Bucket-err`} msg={errors[`${side}Bucket`]} />
-        </div>
+        </div>}
         <label className={label}>
           Prefix (thư mục)
           <input value={f[k("Prefix")]} onChange={(e) => set(k("Prefix"), e.target.value)} className={`${input} font-mono`}
             placeholder="2026/" autoComplete="off" spellCheck={false} />
-          <span className="text-xs font-normal text-muted">Để trống = toàn bộ bucket</span>
+          <span className="text-xs font-normal text-muted">{isMulti(f) ? "Áp dụng cho từng bucket. Để trống = toàn bộ bucket" : "Để trống = toàn bộ bucket"}</span>
         </label>
       </div>
     </>
@@ -258,6 +289,7 @@ function Preview({ preview, f, connections, back }: { preview: { jobId: string; 
   }, [preview.runId, running]);
 
   const conn = (id: string) => connections.find((c) => String(c.id) === id)!;
+  const srcName = isMulti(f) ? `[${bucketsLabel(f.srcAll ? ["*"] : f.srcBuckets)}]` : (f.srcBuckets[0] ?? f.srcBucket).trim();
   const run = data?.run;
   const guard = run && run.status === "success"
     ? checkDeleteGuard({ mode: f.mode, plannedDelete: run.plannedDelete ?? 0, dstTotal: run.dstTotal ?? 0, thresholdPct: Number(f.threshold), approvedDelete: null })
@@ -271,8 +303,8 @@ function Preview({ preview, f, connections, back }: { preview: { jobId: string; 
         <p className="text-muted">Chưa có file nào bị thay đổi. Đây là những gì run đầu tiên sẽ làm.</p>
       </div>
       <div className="flex flex-col gap-1 rounded-[10px] bg-white/40 px-4 py-3 font-mono text-[13px]">
-        <span className="flex items-center gap-2"><ProviderBadge provider={conn(f.srcConn).provider} /> {s3Url(f.srcBucket.trim(), f.srcPrefix.replace(/^\/+|\/+$/g, ""))}</span>
-        <span className="flex items-center gap-2"><ProviderBadge provider={conn(f.dstConn).provider} /> {s3Url(f.dstBucket.trim(), f.dstPrefix.replace(/^\/+|\/+$/g, ""))}
+        <span className="flex items-center gap-2"><ProviderBadge provider={conn(f.srcConn).provider} /> {s3Url(srcName, trimSlash(f.srcPrefix))}</span>
+        <span className="flex items-center gap-2"><ProviderBadge provider={conn(f.dstConn).provider} /> {s3Url(isMulti(f) ? "[cùng tên]" : f.dstBucket.trim(), trimSlash(f.dstPrefix))}
           <span className="font-sans text-muted">· {f.mode === "mirror" ? "Mirror" : "Copy"}</span></span>
       </div>
 

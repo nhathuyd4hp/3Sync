@@ -62,3 +62,16 @@ export async function rcloneSize(
   if (exitCode !== 0 || !result) throw new RcloneError(lastError || `rclone size thoát với mã ${exitCode}`, exitCode);
   return result;
 }
+
+/** Tên các bucket của một remote S3 (`src:`). */
+export async function rcloneBuckets(remote: string, env: Record<string, string>, signal?: AbortSignal): Promise<string[]> {
+  const names: string[] = [];
+  let lastError = "";
+  const { exitCode, aborted } = await runRclone(["lsf", "--dirs-only", "--use-json-log", remote], env, (line) => {
+    if (line.endsWith("/") && !line.startsWith("{")) names.push(line.slice(0, -1));
+    else lastError = errorMessage(line) ?? lastError;
+  }, signal);
+  if (aborted) throw new AbortedError();
+  if (exitCode !== 0) throw new RcloneError(lastError || `rclone lsf thoát với mã ${exitCode}`, exitCode);
+  return names.sort();
+}

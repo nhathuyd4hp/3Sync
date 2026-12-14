@@ -6,7 +6,7 @@ import { jobCounts, listJobs, type JobRow } from "@/server/jobs";
 import { dashboardStats } from "@/server/runs";
 import { formatBytes, formatCount, formatWhen } from "@/lib/format";
 import { StatusChip } from "@/components/StatusChip";
-import { ProviderLogo, s3Url } from "@/components/ProviderBadge";
+import { ProviderLogo, sideUrl } from "@/components/ProviderBadge";
 import { Icon } from "@/components/icons/Icon";
 
 type Tab = "all" | "running" | "failed";
@@ -135,11 +135,11 @@ function JobsTable({ rows, now }: { rows: JobRow[]; now: Date }) {
                     <span className="font-mono text-xs text-muted">{r.id}</span>
                   </div>
                 </th>
-                {[r.src, r.dst].map((e, i) => (
-                  <td key={i} className="px-4 py-3.5">
-                    <div className="flex min-w-0 items-center gap-2" data-tip={s3Url(e.bucket, e.prefix)}>
-                      <ProviderLogo provider={e.provider} />
-                      <span className="truncate font-mono text-xs">{s3Url(e.bucket, e.prefix)}</span>
+                {(["src", "dst"] as const).map((side) => (
+                  <td key={side} className="px-4 py-3.5">
+                    <div className="flex min-w-0 items-center gap-2" data-tip={sideUrl(r[side], r.buckets, side)}>
+                      <ProviderLogo provider={r[side].provider} />
+                      <span className="truncate font-mono text-xs">{sideUrl(r[side], r.buckets, side)}</span>
                     </div>
                   </td>
                 ))}

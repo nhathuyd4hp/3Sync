@@ -25,6 +25,19 @@ export function remoteEnv(name: RemoteName, conn: RemoteConn, secret: S3Secret):
 }
 
 export function remotePath(name: RemoteName, bucket: string, prefix: string): string {
+  // bucket rỗng = gốc tài khoản: rclone sẽ sync mọi bucket, không bao giờ là điều job muốn
+  if (!bucket) throw new Error("remotePath: thiếu tên bucket");
   const p = trimPrefix(prefix);
   return `${name.toLowerCase()}:${bucket}${p ? "/" + p : ""}`;
+}
+
+export type SyncPair = { bucket: string | null; src: string; dst: string };
+type PairJob = { srcBucket: string; srcPrefix: string; dstBucket: string; dstPrefix: string; srcBuckets: string[] };
+
+/** Các cặp nguồn→đích của một run. Nhiều bucket: bucket cùng tên ở đích; "*" = `allSrc` (bucket đang có ở nguồn). */
+export function syncPairs(job: PairJob, allSrc: string[] = []): SyncPair[] {
+  if (!job.srcBuckets.length)
+    return [{ bucket: null, src: remotePath("SRC", job.srcBucket, job.srcPrefix), dst: remotePath("DST", job.dstBucket, job.dstPrefix) }];
+  const names = job.srcBuckets.includes("*") ? allSrc : job.srcBuckets;
+  return names.map((b) => ({ bucket: b, src: remotePath("SRC", b, job.srcPrefix), dst: remotePath("DST", b, job.dstPrefix) }));
 }

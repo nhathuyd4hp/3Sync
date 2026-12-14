@@ -30,6 +30,8 @@ export const jobs = sqliteTable("jobs", {
   mode: text("mode", { enum: ["copy", "mirror"] }).notNull(),
   srcConnectionId: integer("src_connection_id").notNull().references(() => connections.id),
   srcBucket: text("src_bucket").notNull(),
+  // nhiều bucket: srcBucket/dstBucket để trống, mỗi bucket ở đây sang bucket cùng tên ở đích; ["*"] = mọi bucket của nguồn
+  srcBuckets: text("src_buckets", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
   srcPrefix: text("src_prefix").notNull().default(""),
   dstConnectionId: integer("dst_connection_id").notNull().references(() => connections.id),
   dstBucket: text("dst_bucket").notNull(),

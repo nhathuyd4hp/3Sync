@@ -11,6 +11,8 @@ import { trimPrefix } from "@/sync/remote";
 export type { Endpoint, RunStatus };
 export type JobInput = {
   name: string; mode: "copy" | "mirror"; src: Endpoint; dst: Endpoint;
+  /** Có giá trị = nhiều bucket: mỗi bucket sang bucket cùng tên ở đích, bucket của src/dst bị bỏ qua. ["*"] = mọi bucket. */
+  buckets?: string[];
   include: string[]; exclude: string[];
   transfers: number; deleteThresholdPct: number;
 };
@@ -22,7 +24,7 @@ export type LastRun = {
   plannedDelete: number | null; statusReason: string | null;
 };
 export type JobRow = {
-  id: string; name: string; mode: "copy" | "mirror"; src: Side; dst: Side; status: JobStatus; lastRun: LastRun | null;
+  id: string; name: string; mode: "copy" | "mirror"; src: Side; dst: Side; buckets: string[]; status: JobStatus; lastRun: LastRun | null;
 };
 export type JobDetail = JobRow & {
   compare: "checksum" | "modtime" | "size"; include: string[]; exclude: string[]; transfers: number; deleteThresholdPct: number; draft: boolean;
@@ -35,15 +37,19 @@ export class RunActiveError extends Error {
 const OVERLAP_MSG = "Nguồn và đích chồng lên nhau — Mirror có thể xoá dữ liệu nguồn";
 const cleanList = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean);
 
-function validate(db: DB, input: JobInput) {
+const badBucket = (b: string) => !b || b.includes("/");
+
+function validate(db: DB, input: JobInput, buckets: string[]) {
   for (const side of ["src", "dst"] as const) {
     const e = input[side];
     if (!db.select({ id: connections.id }).from(connections).where(eq(connections.id, e.connectionId)).get())
       throw new ValidationError(`${side}ConnectionId`, "Chọn một connection");
-    const bucket = e.bucket.trim();
-    if (!bucket || bucket.includes("/")) throw new ValidationError(`${side}Bucket`, "Nhập tên bucket (không chứa '/')");
+    if (!buckets.length && badBucket(e.bucket)) throw new ValidationError(`${side}Bucket`, "Nhập tên bucket (không chứa '/')");
   }
-  if (overlaps(input.src, input.dst)) throw new ValidationError("dst", OVERLAP_MSG);
+  if (buckets.some(badBucket)) throw new ValidationError("srcBucket", "Tên bucket không được rỗng hoặc chứa '/'");
+  // nhiều bucket: so từng cặp cùng tên; "*" thì bucket nào cũng có thể trùng, thử với một tên bất kỳ
+  const pairs = buckets.length ? buckets.map((b) => [{ ...input.src, bucket: b }, { ...input.dst, bucket: b }]) : [[input.src, input.dst]];
+  if (pairs.some(([s, d]) => overlaps(s, d))) throw new ValidationError("dst", OVERLAP_MSG);
   if (!Number.isInteger(input.transfers) || input.transfers < 1 || input.transfers > 64)
     throw new ValidationError("transfers", "Số luồng từ 1 đến 64");
   if (!(input.deleteThresholdPct >= 0 && input.deleteThresholdPct <= 100))
@@ -54,15 +60,18 @@ function validate(db: DB, input: JobInput) {
 export function createDraftJob(db: DB, input: JobInput): { jobId: string; runId: number } {
   // chuẩn hoá một lần: kiểm tra chồng lấn và lưu trên cùng giá trị (khoảng trắng từng lọt qua kiểm tra)
   const norm = (e: Endpoint): Endpoint => ({ connectionId: e.connectionId, bucket: e.bucket.trim(), prefix: trimPrefix(e.prefix.trim()) });
+  const listed = [...new Set((input.buckets ?? []).map((b) => b.trim()))].sort();
+  const buckets = listed.includes("*") ? ["*"] : listed;
   input = { ...input, name: cleanName(input.name), src: norm(input.src), dst: norm(input.dst) };
-  validate(db, input);
+  if (buckets.length) input = { ...input, src: { ...input.src, bucket: "" }, dst: { ...input.dst, bucket: "" } };
+  validate(db, input, buckets);
   return db.transaction((tx) => {
     // bản nháp là đồ bỏ đi: người dùng quay lại sửa rồi bấm tiếp thì thay bản nháp cũ cùng tên
     tx.delete(jobs).where(and(eq(jobs.name, input.name), eq(jobs.draft, true))).run();
     const values = {
       name: input.name, mode: input.mode, compare: "checksum" as const, // chỉ hỗ trợ size + ETag: chậm hơn nhưng chính xác
       srcConnectionId: input.src.connectionId, srcBucket: input.src.bucket, srcPrefix: input.src.prefix,
-      dstConnectionId: input.dst.connectionId, dstBucket: input.dst.bucket, dstPrefix: input.dst.prefix,
+      dstConnectionId: input.dst.connectionId, dstBucket: input.dst.bucket, dstPrefix: input.dst.prefix, srcBuckets: buckets,
       include: cleanList(input.include), exclude: cleanList(input.exclude),
       transfers: input.transfers, deleteThresholdPct: input.deleteThresholdPct, draft: true,
     };
@@ -161,7 +170,7 @@ function toRows(db: DB, joined: Joined[]): JobDetail[] {
     else if (lastRun && ["failed", "partial", "cancelled"].includes(lastRun.status)) status = "failed";
     else if (lastRun?.status === "success") status = "success";
     return {
-      id: job.id, name: job.name, mode: job.mode, status, lastRun,
+      id: job.id, name: job.name, mode: job.mode, buckets: job.srcBuckets, status, lastRun,
       src: { connectionId: job.srcConnectionId, bucket: job.srcBucket, prefix: job.srcPrefix, connectionName: src.name, provider: src.provider, region: src.region },
       dst: { connectionId: job.dstConnectionId, bucket: job.dstBucket, prefix: job.dstPrefix, connectionName: dst.name, provider: dst.provider, region: dst.region },
       compare: job.compare, include: job.include, exclude: job.exclude, transfers: job.transfers, deleteThresholdPct: job.deleteThresholdPct, draft: job.draft,
@@ -174,7 +183,7 @@ const contains = (col: unknown, q: string) => sql`instr(lower(${col}), lower(${q
 export function listJobs(db: DB, tab: "all" | "running" | "failed", q?: string): JobRow[] {
   const query = q?.trim();
   const where = query
-    ? and(eq(jobs.draft, false), sql`(${contains(jobs.name, query)} or ${contains(jobs.srcBucket, query)} or ${contains(jobs.dstBucket, query)})`)
+    ? and(eq(jobs.draft, false), sql`(${contains(jobs.name, query)} or ${contains(jobs.srcBucket, query)} or ${contains(jobs.dstBucket, query)} or ${contains(jobs.srcBuckets, query)})`)
     : eq(jobs.draft, false);
   const rows = toRows(db, selectJobs(db).where(where).orderBy(desc(jobs.createdAt), jobs.name).all());
   const pick = (r: JobRow) => tab === "all" || (tab === "running" ? r.status === "running" : r.status === "failed" || r.status === "blocked");

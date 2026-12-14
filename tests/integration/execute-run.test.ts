@@ -143,4 +143,53 @@ describe("executeRun", () => {
     expect(getRun(db, runId)).toMatchObject({ status: "success", copied: 1, dstTotal: 0 });
     expect(await listBucket("b", j.dstBucket + "-new")).toEqual(["a"]);
   });
+  describe("nhiều bucket: mỗi bucket sang bucket cùng tên ở đích", () => {
+    async function multi(mode: "copy" | "mirror", pairs: { src: Record<string, string>; dst?: Record<string, string> }[]) {
+      const db = testDb();
+      const a = createConnection(db, minioConn("a"));
+      const b = createConnection(db, minioConn("b"));
+      const names: string[] = [];
+      for (const p of pairs) {
+        const name = await freshBucket("a", p.src);
+        if (p.dst) await freshBucket("b", p.dst, name);
+        names.push(name);
+      }
+      db.insert(jobs).values({
+        id: "job_0001", name: "j", mode, srcConnectionId: a.id, srcBucket: "", srcPrefix: "", srcBuckets: names,
+        dstConnectionId: b.id, dstBucket: "", dstPrefix: "", compare: "checksum", include: [], exclude: [],
+      }).run();
+      const run = db.insert(runs).values({ jobId: "job_0001", trigger: "manual", status: "queued" }).returning().get();
+      return { db, runId: run.id, names };
+    }
+
+    it("copy: chép từng bucket, tự tạo bucket đích chưa có, đường dẫn file có tên bucket", async () => {
+      const { db, runId, names: [x, y] } = await multi("copy", [{ src: { "a.txt": "A" }, dst: {} }, { src: { "d/b.txt": "B", "c.txt": "C" } }]);
+      await executeRun(db, runId);
+      const r = getRun(db, runId);
+      expect(r.status).toBe("success");
+      expect(r.plannedCopy).toBe(3); expect(r.copied).toBe(3);
+      expect(await listBucket("b", x)).toEqual(["a.txt"]);
+      expect(await listBucket("b", y)).toEqual(["c.txt", "d/b.txt"]);
+      expect(files(db, runId).filter((f) => f.result === "ok").map((f) => f.path).sort()).toEqual([`${x}/a.txt`, `${y}/c.txt`, `${y}/d/b.txt`].sort());
+    });
+
+    it("mirror: cộng dồn dự kiến của mọi bucket rồi mới xét ngưỡng", async () => {
+      const src = many(40);
+      const { db, runId, names: [x] } = await multi("mirror", [{ src, dst: { ...src, "extra.txt": "x" } }, { src: { "new.txt": "N" } }]);
+      await executeRun(db, runId);
+      const r = getRun(db, runId);
+      expect(r.status).toBe("success");
+      expect(r.dstTotal).toBe(41); expect(r.plannedSkip).toBe(40);
+      expect(r.deleted).toBe(1); expect(r.copied).toBe(1);
+      expect(await listBucket("b", x)).not.toContain("extra.txt");
+    });
+
+    it("mirror vượt ngưỡng tính trên tổng: blocked, không bucket nào bị đổi", async () => {
+      const { db, runId, names: [x, y] } = await multi("mirror", [{ src: { k: "1" }, dst: { k: "1", d1: "", d2: "" } }, { src: { n: "N" }, dst: {} }]);
+      await executeRun(db, runId);
+      expect(getRun(db, runId).status).toBe("blocked");
+      expect(await listBucket("b", x)).toEqual(["d1", "d2", "k"]);
+      expect(await listBucket("b", y)).toEqual([]);
+    });
+  });
 });

@@ -108,6 +108,39 @@ describe("jobs", () => {
   const dryRunDone = (db: DB, runId: number, over: Partial<typeof runs.$inferInsert> = {}) =>
     db.update(runs).set({ status: "success", finishedAt: new Date(), plannedDelete: 0, dstTotal: 100, ...over }).where(eq(runs.id, runId)).run();
 
+  it("nhiều bucket: lưu danh sách, bỏ bucket đích; getJob trả về buckets", () => {
+    const { db, input } = setup();
+    const { jobId } = createDraftJob(db, input({ buckets: [" logs ", "invoices", "logs"], dst: { connectionId: input().dst.connectionId, bucket: "bỏ qua", prefix: "/bk/" } }));
+    const j = getJob(db, jobId)!;
+    expect(j.buckets).toEqual(["invoices", "logs"]);
+    expect(j.src.bucket).toBe(""); expect(j.dst.bucket).toBe(""); expect(j.dst.prefix).toBe("bk");
+  });
+
+  it("nhiều bucket: tên rỗng/có '/' bị từ chối; '*' = mọi bucket và đứng một mình", () => {
+    const { db, input } = setup();
+    for (const buckets of [["ok", "a/b"], ["ok", "  "]])
+      expect(() => createDraftJob(db, input({ buckets }))).toThrow(ValidationError);
+    const { jobId } = createDraftJob(db, input({ name: "all", buckets: ["*", "logs"] }));
+    expect(getJob(db, jobId)!.buckets).toEqual(["*"]);
+  });
+
+  it("nhiều bucket cùng connection: chồng lấn theo prefix của từng cặp cùng tên", () => {
+    const { db, a, input } = setup();
+    const same = (srcPrefix: string, dstPrefix: string) => input({
+      name: `x${srcPrefix}${dstPrefix}`, buckets: ["logs", "media"],
+      src: { connectionId: a.id, bucket: "", prefix: srcPrefix }, dst: { connectionId: a.id, bucket: "", prefix: dstPrefix },
+    });
+    expect(() => createDraftJob(db, same("", "backup"))).toThrow(/chồng lên nhau/);
+    expect(() => createDraftJob(db, { ...same("", "backup"), buckets: ["*"] })).toThrow(/chồng lên nhau/);
+    expect(() => createDraftJob(db, same("live", "backup"))).not.toThrow();
+  });
+
+  it("tìm theo tên bucket trong danh sách nhiều bucket", () => {
+    const { db, input } = setup();
+    realJob(db, input({ name: "multi", buckets: ["Kho-Logs", "media"] }));
+    expect(listJobs(db, "all", "kho-logs").map((r) => r.name)).toEqual(["multi"]);
+  });
+
   it("finalize: mirror vượt ngưỡng cần cho phép; số duyệt lấy từ dry run trên server", () => {
     const { db, input } = setup();
     const { jobId, runId } = createDraftJob(db, input()); // mirror, ngưỡng 5%

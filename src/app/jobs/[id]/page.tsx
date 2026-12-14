@@ -8,7 +8,7 @@ import { getRun, listRuns, type RunRow } from "@/server/runs";
 import { formatCount, formatDuration, formatWhen } from "@/lib/format";
 import { ACTIVE, toJson, type RunData } from "@/lib/run-view";
 import { StatusChip } from "@/components/StatusChip";
-import { ProviderBadge, s3Url } from "@/components/ProviderBadge";
+import { bucketsLabel, ProviderBadge, sideUrl } from "@/components/ProviderBadge";
 import { JobActions } from "./JobActions";
 import { RunPanel } from "./RunPanel";
 
@@ -56,8 +56,8 @@ async function JobContent({ params, searchParams }: Pick<PageProps<"/jobs/[id]">
       </div>
 
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Side title="NGUỒN" side={job.src} />
-        <Side title="ĐÍCH" side={job.dst} />
+        <Side title="NGUỒN" job={job} side="src" />
+        <Side title="ĐÍCH" job={job} side="dst" />
       </section>
       {(job.include.length > 0 || job.exclude.length > 0) && (
         <p className="-mt-2 font-mono text-xs text-muted">
@@ -88,14 +88,22 @@ async function JobContent({ params, searchParams }: Pick<PageProps<"/jobs/[id]">
 
 const COMPARE = { checksum: "size + ETag", modtime: "size + thời gian sửa", size: "chỉ size" };
 
-function Side({ title, side }: { title: string; side: JobDetail["src"] }) {
+function Side({ title, job, side }: { title: string; job: JobDetail; side: "src" | "dst" }) {
+  const e = job[side];
+  const multi = job.buckets.length > 0;
   return (
     <div className="flex flex-col gap-2 glass p-4">
       <span className="text-xs font-semibold tracking-wide text-muted">{title}</span>
       <span className="flex items-center gap-2 font-mono text-[13px]">
-        <ProviderBadge provider={side.provider} /> {s3Url(side.bucket, side.prefix)}
+        <ProviderBadge provider={e.provider} /> {sideUrl(e, job.buckets, side)}
       </span>
-      <span className="text-[13px] text-muted">Connection {side.connectionName} · {side.region}</span>
+      {multi && side === "src" && (
+        <span className="text-[13px] text-ink-2">
+          {job.buckets[0] === "*" ? "Mọi bucket của connection, kể cả bucket tạo sau này" : `${job.buckets.length} bucket: ${bucketsLabel(job.buckets, 50)}`}
+        </span>
+      )}
+      {multi && side === "dst" && <span className="text-[13px] text-ink-2">Mỗi bucket nguồn ghi vào bucket cùng tên ở đây</span>}
+      <span className="text-[13px] text-muted">Connection {e.connectionName} · {e.region}</span>
     </div>
   );
 }

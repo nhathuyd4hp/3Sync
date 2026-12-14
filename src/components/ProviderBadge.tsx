@@ -26,3 +26,11 @@ export function ProviderLogo({ provider }: { provider: string }) {
 }
 
 export const s3Url = (bucket: string, prefix: string) => `s3://${bucket}/${prefix ? prefix + "/" : ""}`;
+
+/** Tên các bucket của job nhiều bucket, gọn: "logs, media +3"; ["*"] = tất cả. */
+export const bucketsLabel = (buckets: string[], max = 2) =>
+  buckets[0] === "*" ? "tất cả bucket" : buckets.length <= max ? buckets.join(", ") : `${buckets.slice(0, max).join(", ")} +${buckets.length - max}`;
+
+/** Đường dẫn hiển thị một phía của job; nhiều bucket thì đích ghi vào bucket cùng tên. */
+export const sideUrl = (e: { bucket: string; prefix: string }, buckets: string[], side: "src" | "dst") =>
+  buckets.length ? s3Url(`[${side === "dst" ? "cùng tên" : bucketsLabel(buckets)}]`, e.prefix) : s3Url(e.bucket, e.prefix);

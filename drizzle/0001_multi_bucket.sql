@@ -1,0 +1,1 @@
+ALTER TABLE `jobs` ADD `src_buckets` text DEFAULT '[]' NOT NULL;

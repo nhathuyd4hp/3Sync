@@ -6,8 +6,8 @@ import { loadConnectionWithSecret } from "@/server/connections";
 import { filterArgs, syncArgs } from "@/sync/args";
 import { checkDeleteGuard } from "@/sync/guard";
 import { parseLogLine } from "@/sync/log";
-import { AbortedError, errorMessage, rcloneSize, RcloneError, runRclone } from "@/sync/rclone";
-import { remoteEnv, remotePath } from "@/sync/remote";
+import { AbortedError, errorMessage, rcloneBuckets, rcloneSize, RcloneError, runRclone } from "@/sync/rclone";
+import { remoteEnv, syncPairs } from "@/sync/remote";
 
 // mẫu file "dự kiến": ít file copy, nhiều file xoá hơn để người duyệt thấy được sẽ xoá gì
 const SAMPLE_COPY = 20;
@@ -50,44 +50,50 @@ export async function executeRun(
     const dst = loadConnectionWithSecret(db, job.dstConnectionId);
     secrets.push(src.secret.secretAccessKey, dst.secret.secretAccessKey);
     const env = { ...remoteEnv("SRC", src.conn, src.secret), ...remoteEnv("DST", dst.conn, dst.secret) };
-    const srcPath = remotePath("SRC", job.srcBucket, job.srcPrefix);
-    const dstPath = remotePath("DST", job.dstBucket, job.dstPrefix);
     const filters = filterArgs(job);
+    // nhiều bucket: chạy lần lượt từng bucket, số liệu cộng dồn; "*" lấy danh sách bucket ngay lúc chạy
+    const pairs = syncPairs(job, job.srcBuckets.includes("*") ? await rcloneBuckets("src:", env, ac.signal) : []);
+    const label = (bucket: string | null, path: string) => (bucket ? `${bucket}/${path}` : path);
 
     // 1. Checking: đếm object hai bên, rồi dry run.
-    const [srcSize, dstSize] = await Promise.all([
-      rcloneSize(srcPath, env, filters, ac.signal),
-      rcloneSize(dstPath, env, filters, ac.signal).catch((e) => {
-        // bucket đích chưa tồn tại: coi như rỗng, rclone sẽ tự tạo khi copy
-        if (e instanceof RcloneError && /directory not found/i.test(e.message)) return { count: 0, bytes: 0 };
-        throw e;
-      }),
-    ]);
-
-    let plannedCopy = 0, plannedDelete = 0, bytesTotal = 0, lastError = "";
+    let plannedCopy = 0, plannedDelete = 0, bytesTotal = 0, srcCount = 0, dstCount = 0, lastError = "";
+    const pairDelete: number[] = [];
     const samples: FileRow[] = [];
     let sampledCopy = 0, sampledDelete = 0;
-    const dry = await runRclone(syncArgs(job, srcPath, dstPath, { dryRun: true }), env, (line) => {
-      const ev = parseLogLine(line);
-      if (ev.kind === "file" && ev.dryRun) {
-        if (ev.op === "copy") { plannedCopy++; bytesTotal += ev.size ?? 0; } else plannedDelete++;
-        const take = ev.op === "copy" ? sampledCopy++ < SAMPLE_COPY : sampledDelete++ < SAMPLE_DELETE;
-        if (take) samples.push({ runId, path: ev.path, op: ev.op, size: ev.size, result: "planned" });
-      }
-      lastError = errorMessage(line) ?? lastError;
-    }, ac.signal);
-    if (dry.aborted || abortReason) return finish("cancelled", abortReason || "Đã huỷ");
-    if (dry.exitCode !== 0) return finish("failed", lastError || `rclone thoát với mã ${dry.exitCode}`);
+    for (const pair of pairs) {
+      const [srcSize, dstSize] = await Promise.all([
+        rcloneSize(pair.src, env, filters, ac.signal),
+        rcloneSize(pair.dst, env, filters, ac.signal).catch((e) => {
+          // bucket đích chưa tồn tại: coi như rỗng, rclone sẽ tự tạo khi copy
+          if (e instanceof RcloneError && /directory not found/i.test(e.message)) return { count: 0, bytes: 0 };
+          throw e;
+        }),
+      ]);
+      srcCount += srcSize.count; dstCount += dstSize.count;
+      let copies = 0, deletes = 0;
+      const dry = await runRclone(syncArgs(job, pair.src, pair.dst, { dryRun: true }), env, (line) => {
+        const ev = parseLogLine(line);
+        if (ev.kind === "file" && ev.dryRun) {
+          if (ev.op === "copy") { copies++; bytesTotal += ev.size ?? 0; } else deletes++;
+          const take = ev.op === "copy" ? sampledCopy++ < SAMPLE_COPY : sampledDelete++ < SAMPLE_DELETE;
+          if (take) samples.push({ runId, path: label(pair.bucket, ev.path), op: ev.op, size: ev.size, result: "planned" });
+        }
+        lastError = errorMessage(line) ?? lastError;
+      }, ac.signal);
+      if (dry.aborted || abortReason) return finish("cancelled", abortReason || "Đã huỷ");
+      if (dry.exitCode !== 0) return finish("failed", (pair.bucket ? `${pair.bucket}: ` : "") + (lastError || `rclone thoát với mã ${dry.exitCode}`));
+      plannedCopy += copies; plannedDelete += deletes; pairDelete.push(deletes);
+    }
 
-    const plannedSkip = Math.max(0, srcSize.count - plannedCopy);
-    update({ plannedCopy, plannedDelete, plannedSkip, dstTotal: dstSize.count, bytesTotal });
+    const plannedSkip = Math.max(0, srcCount - plannedCopy);
+    update({ plannedCopy, plannedDelete, plannedSkip, dstTotal: dstCount, bytesTotal });
     if (samples.length) db.insert(runFiles).values(samples).run();
 
     if (run.trigger === "dry_run") return finish("success", null);
 
     // 2. Bảo vệ xoá.
     const guard = checkDeleteGuard({
-      mode: job.mode, plannedDelete, dstTotal: dstSize.count, thresholdPct: job.deleteThresholdPct, approvedDelete: run.approvedDelete,
+      mode: job.mode, plannedDelete, dstTotal: dstCount, thresholdPct: job.deleteThresholdPct, approvedDelete: run.approvedDelete,
     });
     if (!guard.ok) return finish("blocked", guard.reason);
 
@@ -95,6 +101,7 @@ export async function executeRun(
     update({ status: "running" });
     let copied = 0, deleted = 0, okRows = 0, errorLines = 0, sawStats = false;
     let progress = { bytesDone: 0, speedBps: 0, etaS: null as number | null, errors: 0 };
+    let doneBytes = 0, doneErrors = 0, failedExit = 0; // của các bucket đã chạy xong
     let statsLastError: string | null = null;
     let pending: FileRow[] = [];
     const flush = () => {
@@ -102,37 +109,46 @@ export async function executeRun(
       update({ copied, deleted, ...progress });
     };
     const flushTimer = setInterval(() => { try { flush(); } catch {} }, FLUSH_MS);
-    let real;
     try {
-      real = await runRclone(syncArgs(job, srcPath, dstPath, { dryRun: false, maxDelete: plannedDelete }), env, (line) => {
-        const ev = parseLogLine(line);
-        if (ev.kind === "file" && !ev.dryRun) {
-          if (ev.op === "copy") copied++; else deleted++;
-          if (okRows < filesLimit) { okRows++; pending.push({ runId, path: ev.path, op: ev.op, size: ev.size, result: "ok" }); }
-        } else if (ev.kind === "stats") {
-          sawStats = true;
-          statsLastError = ev.lastError;
-          progress = { bytesDone: ev.bytes, speedBps: ev.speed, etaS: ev.eta, errors: ev.errors };
-          if (ev.totalBytes > bytesTotal) { bytesTotal = ev.totalBytes; update({ bytesTotal }); }
-        } else if (ev.kind === "error") {
-          errorLines++;
-          lastError = ev.message;
-          pending.push({ runId, path: ev.path ?? "", op: null, result: "error", message: clean(ev.message) });
-        } else {
-          lastError = errorMessage(line) ?? lastError;
-        }
-      }, ac.signal);
+      for (const [i, pair] of pairs.entries()) {
+        sawStats = false; errorLines = 0;
+        const real = await runRclone(syncArgs(job, pair.src, pair.dst, { dryRun: false, maxDelete: pairDelete[i] }), env, (line) => {
+          const ev = parseLogLine(line);
+          if (ev.kind === "file" && !ev.dryRun) {
+            if (ev.op === "copy") copied++; else deleted++;
+            if (okRows < filesLimit) { okRows++; pending.push({ runId, path: label(pair.bucket, ev.path), op: ev.op, size: ev.size, result: "ok" }); }
+          } else if (ev.kind === "stats") {
+            sawStats = true;
+            statsLastError = ev.lastError;
+            const bytesDone = doneBytes + ev.bytes;
+            if (doneBytes + ev.totalBytes > bytesTotal) { bytesTotal = doneBytes + ev.totalBytes; update({ bytesTotal }); }
+            // nhiều bucket: ETA của rclone chỉ tính bucket đang chạy, ước lại theo tổng
+            const etaS = pairs.length === 1 ? ev.eta : ev.speed > 0 ? Math.round((bytesTotal - bytesDone) / ev.speed) : null;
+            progress = { bytesDone, speedBps: ev.speed, etaS, errors: doneErrors + ev.errors };
+          } else if (ev.kind === "error") {
+            errorLines++;
+            lastError = ev.message;
+            pending.push({ runId, path: label(pair.bucket, ev.path ?? ""), op: null, result: "error", message: clean(ev.message) });
+          } else {
+            lastError = errorMessage(line) ?? lastError;
+          }
+        }, ac.signal);
+        if (!sawStats) progress.errors = doneErrors + errorLines;
+        if (real.aborted || abortReason) { abortReason ||= "Đã huỷ"; break; }
+        if (real.exitCode !== 0) failedExit = real.exitCode;
+        doneErrors = Math.max(progress.errors, doneErrors + (real.exitCode !== 0 ? 1 : 0));
+        doneBytes = progress.bytesDone;
+      }
     } finally {
       clearInterval(flushTimer);
-      if (!sawStats) progress.errors = errorLines;
       flush();
     }
 
-    if (real.aborted || abortReason) return finish("cancelled", abortReason || "Đã huỷ");
-    const errors = Math.max(progress.errors, real.exitCode !== 0 ? 1 : 0);
+    if (abortReason) return finish("cancelled", abortReason);
+    const errors = doneErrors;
     update({ errors });
-    if (real.exitCode === 0 && errors === 0) return finish("success", null);
-    const reason = statsLastError || lastError || `rclone thoát với mã ${real.exitCode}`;
+    if (failedExit === 0 && errors === 0) return finish("success", null);
+    const reason = statsLastError || lastError || `rclone thoát với mã ${failedExit}`;
     return finish(copied + deleted > 0 ? "partial" : "failed", reason);
   } catch (e) {
     try {
