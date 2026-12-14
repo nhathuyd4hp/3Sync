@@ -17,6 +17,10 @@ export function remoteEnv(name: RemoteName, conn: RemoteConn, secret: S3Secret):
     ...(conn.endpoint ? { [`${p}ENDPOINT`]: conn.endpoint } : {}),
     [`${p}FORCE_PATH_STYLE`]: String(conn.pathStyle),
     [`${p}ENV_AUTH`]: "false",
+    // Proxy/domain thường chặn request > 100MB: file > 32MiB đi multipart, mỗi phần 16MiB
+    // (rclone tự tăng cỡ phần chỉ khi file > ~156GiB để không vượt 10.000 phần).
+    [`${p}UPLOAD_CUTOFF`]: "32M",
+    [`${p}CHUNK_SIZE`]: "16M",
   };
 }
 

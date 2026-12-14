@@ -30,6 +30,11 @@ describe("remote", () => {
     });
     expect(env).not.toHaveProperty("RCLONE_CONFIG_SRC_ENDPOINT");
   });
+  it("remoteEnv bật multipart sớm, mỗi phần nhỏ hơn hẳn giới hạn 100MB của proxy", () => {
+    expect(remoteEnv("DST", aws, sec)).toMatchObject({
+      RCLONE_CONFIG_DST_UPLOAD_CUTOFF: "32M", RCLONE_CONFIG_DST_CHUNK_SIZE: "16M",
+    });
+  });
   it("remoteEnv cho MinIO: có endpoint, path style", () => {
     expect(remoteEnv("DST", minio, sec)).toMatchObject({
       RCLONE_CONFIG_DST_ENDPOINT: "http://10.0.0.21:9000", RCLONE_CONFIG_DST_FORCE_PATH_STYLE: "true",

@@ -95,12 +95,13 @@ run_files     run_id, path, op ('copy'|'delete'), size?, result ('ok'|'error'|'p
 ## 7. Luồng chính
 
 ### 7.1 Gọi rclone an toàn
-- Remote được khai báo **bằng biến môi trường** của child process (`RCLONE_CONFIG_SRC_TYPE=s3`, `…_PROVIDER`, `…_ACCESS_KEY_ID`, `…_SECRET_ACCESS_KEY`, `…_REGION`, `…_ENDPOINT`, `…_FORCE_PATH_STYLE`, `…_ENV_AUTH=false`). Không ghi file config, không đặt secret trong tham số dòng lệnh, không kế thừa các biến `AWS_*` của tiến trình cha.
+- Remote được khai báo **bằng biến môi trường** của child process (`RCLONE_CONFIG_SRC_TYPE=s3`, `…_PROVIDER`, `…_ACCESS_KEY_ID`, `…_SECRET_ACCESS_KEY`, `…_REGION`, `…_ENDPOINT`, `…_FORCE_PATH_STYLE`, `…_ENV_AUTH=false`, `…_UPLOAD_CUTOFF=32M`, `…_CHUNK_SIZE=16M`). Không ghi file config, không đặt secret trong tham số dòng lệnh, không kế thừa các biến `AWS_*` của tiến trình cha.
 - Đường dẫn: `src:<bucket>/<prefix>` → `dst:<bucket>/<prefix>`. Prefix được bỏ `/` ở đầu và cuối; prefix rỗng nghĩa là cả bucket.
 - Cờ chung: `--use-json-log --log-level INFO --stats 2s --stats-log-level NOTICE --transfers <n> --retries 3 --low-level-retries 10`.
 - Bộ lọc dùng `--filter`: trước hết `- <exclude>` cho từng pattern exclude, sau đó `+ <include>` cho từng pattern include, và thêm `- **` ở cuối nếu có include.
 - So sánh: `checksum` → `--checksum` (ETag/MD5), `modtime` → mặc định của rclone, `size` → `--size-only`. Bỏ lựa chọn "Checksum SHA-256" của prototype, vì S3 không có sẵn SHA-256 nên phải tải toàn bộ file về để tính.
 - Xác thực: phase 1 **chỉ dùng access key**. Bỏ tab "IAM Role" của prototype.
+- **Multipart bắt buộc cho file lớn**: domain/proxy của team chặn request upload > 100MB, nên file > 32MiB luôn được tải lên bằng multipart, mỗi phần 16MiB (rclone chỉ tự tăng cỡ phần khi file > ~156GiB để không vượt 10.000 phần). Bộ nhớ tối đa khoảng `transfers × 4 × 16MiB` mỗi run.
 - Mọi message lấy từ rclone, trước khi lưu vào DB, phải qua `redact()` để thay các secret đã biết bằng `***`.
 
 ### 7.2 Một run (đã kiểm chứng với log thật của rclone v1.76.1)
