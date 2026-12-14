@@ -20,7 +20,7 @@ Thành công: người không rành dòng lệnh cũng tạo và chạy được
 
 **Ngoài phạm vi phase 1**:
 - **Lịch chạy tự động**: app chỉ bật khi cần, nên job chỉ chạy khi người dùng bấm.
-- Google Drive, OneDrive, SFTP: ô provider hiển thị "Sắp có" và bị disable.
+- Google Drive, OneDrive, SFTP. **UI không hiển thị gì về các tính năng chưa làm** (không banner "đang phát triển", không ô "Sắp có", không tuỳ chọn Two-way bị disable) *(user quyết định)*.
 - Đồng bộ hai chiều.
 - Đăng nhập, phân quyền.
 - Thông báo qua email/Slack.

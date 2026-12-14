@@ -13,7 +13,7 @@ export function runRclone(
   return new Promise((resolve, reject) => {
     const base: Record<string, string> = {};
     for (const k of PASS_ENV) if (process.env[k] !== undefined) base[k] = process.env[k]!;
-    const child = spawn(rcloneBin(), args, { env: { ...base, ...env } as NodeJS.ProcessEnv, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(/*turbopackIgnore: true*/ rcloneBin(), args, { env: { ...base, ...env } as NodeJS.ProcessEnv, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let aborted = false;
     const onAbort = () => { aborted = true; child.kill(); };
     if (signal?.aborted) onAbort(); else signal?.addEventListener("abort", onAbort, { once: true });

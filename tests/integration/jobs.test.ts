@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { testDb } from "../helpers/db";
 import { minioConn } from "../helpers/minio";
-import { jobs, runFiles, runs } from "@/db/schema";
+import { runFiles, runs } from "@/db/schema";
 import { createConnection } from "@/server/connections";
 import { ValidationError } from "@/lib/errors";
 import {
