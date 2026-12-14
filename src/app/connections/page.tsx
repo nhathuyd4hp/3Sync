@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Skeleton } from "@/components/Skeleton";
 import { connection } from "next/server";
 import { getDb } from "@/db/client";
 import { listConnections } from "@/server/connections";
@@ -7,7 +8,7 @@ import { ConnectionsView, type ConnJson } from "./ConnectionsView";
 
 export default function ConnectionsPage() {
   return (
-    <Suspense fallback={<p className="text-muted">Đang tải…</p>}>
+    <Suspense fallback={<Skeleton />}>
       <Loader />
     </Suspense>
   );

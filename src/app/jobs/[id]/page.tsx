@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Skeleton } from "@/components/Skeleton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -16,7 +17,7 @@ import { RunPanel } from "./RunPanel";
 
 export default function JobPage(props: PageProps<"/jobs/[id]">) {
   return (
-    <Suspense fallback={<p className="text-muted">Đang tải…</p>}>
+    <Suspense fallback={<Skeleton />}>
       <JobContent params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );

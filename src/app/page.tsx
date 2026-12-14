@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Skeleton } from "@/components/Skeleton";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/db/client";
@@ -26,7 +27,7 @@ export default function JobsPage(props: PageProps<"/">) {
           <Icon name="plus" size={16} /> Tạo sync job
         </Link>
       </div>
-      <Suspense fallback={<p className="text-muted">Đang tải…</p>}>
+      <Suspense fallback={<Skeleton kpis={4} />}>
         <JobsContent searchParams={props.searchParams} />
       </Suspense>
     </>

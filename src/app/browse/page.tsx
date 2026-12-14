@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Skeleton } from "@/components/Skeleton";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/db/client";
@@ -15,7 +16,7 @@ export default function BrowsePage(props: PageProps<"/browse">) {
         <h1 className="text-[26px] font-bold tracking-tight">Duyệt S3</h1>
         <p className="text-muted">Xem bucket, thư mục và file của một connection; tải hoặc xoá file.</p>
       </div>
-      <Suspense fallback={<p className="text-muted">Đang tải…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Content searchParams={props.searchParams} />
       </Suspense>
     </>

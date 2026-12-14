@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Skeleton } from "@/components/Skeleton";
 import { connection } from "next/server";
 import { getDb } from "@/db/client";
 import { listConnections } from "@/server/connections";
@@ -11,7 +12,7 @@ export default function NewJobPage() {
         <h1 className="text-[26px] font-bold tracking-tight">Tạo sync job</h1>
         <p className="text-muted">Chọn nguồn và đích, cách đồng bộ, rồi xem trước trước khi tạo.</p>
       </div>
-      <Suspense fallback={<p className="text-muted">Đang tải…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <WizardLoader />
       </Suspense>
     </>
