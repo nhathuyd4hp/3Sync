@@ -5,6 +5,7 @@ import { formatWhen } from "@/lib/format";
 import { Icon } from "@/components/icons/Icon";
 import { ProviderBadge } from "@/components/ProviderBadge";
 import { Chip } from "@/components/StatusChip";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { ConnectionForm } from "./ConnectionForm";
 import { checkConnection, removeConnection } from "./actions";
 
@@ -63,6 +64,7 @@ export function ConnectionsView({ connections }: { connections: ConnJson[] }) {
 function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirm, dialog] = useConfirm();
   const note = msg ?? (c.lastCheckOk === false && c.lastCheckError ? { ok: false, text: c.lastCheckError } : null);
 
   return (
@@ -102,12 +104,18 @@ function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
             <Icon name="pencil" size={15} />
           </button>
           <button type="button" className="btn btn-danger btn-icon" disabled={pending} title="Xoá" aria-label={`Xoá connection ${c.name}`}
-            onClick={() => {
-              if (!confirm(`Xoá connection "${c.name}"?`)) return;
+            onClick={async () => {
+              const ok = await confirm({
+                title: `Xoá connection "${c.name}"?`,
+                message: "Credential đã lưu sẽ bị xoá vĩnh viễn. Connection đang được job dùng thì không xoá được.",
+                confirmLabel: "Xoá connection",
+              });
+              if (!ok) return;
               start(async () => { const r = await removeConnection(c.id); if (r.error) setMsg({ ok: false, text: `Không xoá được: ${r.error}` }); });
             }}>
             <Icon name="trash" size={15} />
           </button>
+          {dialog}
         </div>
       </td>
     </tr>
