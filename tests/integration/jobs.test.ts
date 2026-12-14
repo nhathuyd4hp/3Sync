@@ -19,7 +19,7 @@ function setup() {
   const b = createConnection(db, minioConn("b"));
   const input = (over: Partial<JobInput> = {}): JobInput => ({
     name: "invoices", mode: "mirror", src: { connectionId: a.id, bucket: "prod-invoices", prefix: "2026/" },
-    dst: { connectionId: b.id, bucket: "Backup-Invoices", prefix: "" }, compare: "checksum",
+    dst: { connectionId: b.id, bucket: "Backup-Invoices", prefix: "" },
     include: [], exclude: [], transfers: 8, deleteThresholdPct: 5, ...over,
   });
   return { db, a, b, input };
@@ -36,6 +36,12 @@ const setStatus = (db: DB, jobId: string, status: (typeof runs.$inferSelect)["st
   db.insert(runs).values({ jobId, trigger, status, finishedAt: new Date() }).returning().get().id;
 
 describe("jobs", () => {
+  it("luôn so sánh bằng size + ETag, kể cả khi client gửi kiểu khác", () => {
+    const { db, input } = setup();
+    const { jobId } = createDraftJob(db, { ...input(), compare: "size" } as JobInput);
+    expect(getJob(db, jobId)!.compare).toBe("checksum");
+  });
+
   it("từ chối nguồn/đích chồng lên nhau", () => {
     const { db, a, input } = setup();
     try {
@@ -51,7 +57,9 @@ describe("jobs", () => {
   it("validate tên, bucket, transfers, ngưỡng, connection", () => {
     const { db, input } = setup();
     const field = (over: Partial<JobInput>) => { try { createDraftJob(db, input(over)); return null; } catch (e) { return (e as ValidationError).field; } };
-    expect(field({ name: "Bad Name" })).toBe("name");
+    expect(field({ name: "  " })).toBe("name");
+    expect(field({ name: "x".repeat(81) })).toBe("name");
+    expect(field({ name: "Hoá đơn → Backup (2026)" })).toBeNull();
     expect(field({ src: { connectionId: 1, bucket: " ", prefix: "" } })).toBe("srcBucket");
     expect(field({ dst: { connectionId: 999, bucket: "x", prefix: "" } })).toBe("dstConnectionId");
     expect(field({ transfers: 0 })).toBe("transfers");

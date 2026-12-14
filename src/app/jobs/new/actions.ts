@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { ValidationError } from "@/lib/errors";
+import { listBuckets } from "@/server/connection-test";
 import { createDraftJob, finalizeJob, RunActiveError, type JobInput } from "@/server/jobs";
 
 export type PreviewResult = { ok: true; jobId: string; runId: number } | { ok: false; field: string; message: string };
@@ -24,4 +25,9 @@ export async function createJob(jobId: string, approvedDelete?: number): Promise
     throw e;
   }
   redirect(`/jobs/${jobId}`);
+}
+
+/** Bucket của một connection, để người dùng chọn thay vì gõ tay. */
+export async function fetchBuckets(connectionId: number) {
+  return listBuckets(getDb(), connectionId);
 }

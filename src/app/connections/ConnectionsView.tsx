@@ -39,15 +39,16 @@ export function ConnectionsView({ connections }: { connections: ConnJson[] }) {
           <p className="px-4 py-10 text-center text-muted">Chưa có connection nào. Thêm connection S3 đầu tiên ở phía trên.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="t min-w-[860px]">
+            <table className="t min-w-[960px]">
               <thead>
                 <tr>
-                  <th scope="col" className={`${th} w-[20%]`}>Tên</th>
-                  <th scope="col" className={`${th} w-[30%]`}>Endpoint</th>
-                  <th scope="col" className={`${th} w-[11%]`}>Access key</th>
-                  <th scope="col" className={`${th} w-[9%]`}>Dùng bởi</th>
-                  <th scope="col" className={`${th} w-[18%]`}>Trạng thái</th>
-                  <th scope="col" className={`${th} w-[12%]`}><span className="sr-only">Thao tác</span></th>
+                  <th scope="col" className={`${th} w-[17%]`}>Tên</th>
+                  <th scope="col" className={`${th} w-[25%]`}>Endpoint</th>
+                  <th scope="col" className={`${th} w-[10%]`}>Access key</th>
+                  <th scope="col" className={`${th} w-[8%]`}>Dùng bởi</th>
+                  <th scope="col" className={`${th} w-[17%]`}>Trạng thái</th>
+                  <th scope="col" className={`${th} w-[12%]`}>Kiểm tra lần cuối</th>
+                  <th scope="col" className={`${th} w-[11%]`}><span className="sr-only">Thao tác</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -89,11 +90,10 @@ function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
             : c.lastCheckOk === false ? <Chip label="Cần xem lại" tone="red" />
             : c.lastCheckOk ? <Chip label="Hoạt động" tone="green" />
             : <Chip label="Chưa kiểm tra" tone="gray" />}
-          {note ? (
-            <span role="status" className={`line-clamp-2 break-all text-xs ${note.ok ? "text-[#067647]" : "text-danger"}`}>{note.text}</span>
-          ) : c.lastCheckAt && <span className="text-xs text-muted">{formatWhen(c.lastCheckAt)}</span>}
+          {note && <span role="status" className={`line-clamp-2 break-all text-xs ${note.ok ? "text-[#067647]" : "text-danger"}`}>{note.text}</span>}
         </div>
       </td>
+      <td className="px-4 py-3.5 text-muted">{c.lastCheckAt ? formatWhen(c.lastCheckAt) : "—"}</td>
       <td className="px-4 py-3.5">
         <div className="flex justify-end gap-1.5">
           <button type="button" className="btn btn-secondary btn-icon" disabled={pending} data-tip="Kiểm tra kết nối" data-tip-end aria-label={`Kiểm tra ${c.name}`}

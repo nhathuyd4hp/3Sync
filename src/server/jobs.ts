@@ -3,14 +3,14 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { DB } from "@/db/client";
 import { ACTIVE_STATUSES, connections, jobs, runs, type RunStatus } from "@/db/schema";
-import { isUniqueViolation, ValidationError } from "@/lib/errors";
+import { cleanName, isUniqueViolation, ValidationError } from "@/lib/errors";
 import { overlaps, type Endpoint } from "@/sync/overlap";
 import { trimPrefix } from "@/sync/remote";
 
 export type { Endpoint, RunStatus };
 export type JobInput = {
   name: string; mode: "copy" | "mirror"; src: Endpoint; dst: Endpoint;
-  compare: "checksum" | "modtime" | "size"; include: string[]; exclude: string[];
+  include: string[]; exclude: string[];
   transfers: number; deleteThresholdPct: number;
 };
 export type JobStatus = "running" | "blocked" | "failed" | "success" | "never";
@@ -24,19 +24,17 @@ export type JobRow = {
   id: string; name: string; mode: "copy" | "mirror"; src: Side; dst: Side; status: JobStatus; lastRun: LastRun | null;
 };
 export type JobDetail = JobRow & {
-  compare: JobInput["compare"]; include: string[]; exclude: string[]; transfers: number; deleteThresholdPct: number; draft: boolean;
+  compare: "checksum" | "modtime" | "size"; include: string[]; exclude: string[]; transfers: number; deleteThresholdPct: number; draft: boolean;
 };
 
 export class RunActiveError extends Error {
   constructor() { super("Job đang có run chạy"); this.name = "RunActiveError"; }
 }
 
-const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 const OVERLAP_MSG = "Nguồn và đích chồng lên nhau — Mirror có thể xoá dữ liệu nguồn";
 const cleanList = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean);
 
 function validate(db: DB, input: JobInput) {
-  if (!NAME_RE.test(input.name)) throw new ValidationError("name", "Tên chỉ gồm chữ thường, số và dấu '-', 2–63 ký tự");
   for (const side of ["src", "dst"] as const) {
     const e = input[side];
     if (!db.select({ id: connections.id }).from(connections).where(eq(connections.id, e.connectionId)).get())
@@ -53,12 +51,13 @@ function validate(db: DB, input: JobInput) {
 
 /** Lưu job ở trạng thái nháp và xếp hàng một dry run cho bước Xem trước. */
 export function createDraftJob(db: DB, input: JobInput): { jobId: string; runId: number } {
+  input = { ...input, name: cleanName(input.name) };
   validate(db, input);
   return db.transaction((tx) => {
     // bản nháp là đồ bỏ đi: người dùng quay lại sửa rồi bấm tiếp thì thay bản nháp cũ cùng tên
     tx.delete(jobs).where(and(eq(jobs.name, input.name), eq(jobs.draft, true))).run();
     const values = {
-      name: input.name, mode: input.mode, compare: input.compare,
+      name: input.name, mode: input.mode, compare: "checksum" as const, // chỉ hỗ trợ size + ETag: chậm hơn nhưng chính xác
       srcConnectionId: input.src.connectionId, srcBucket: input.src.bucket.trim(), srcPrefix: trimPrefix(input.src.prefix.trim()),
       dstConnectionId: input.dst.connectionId, dstBucket: input.dst.bucket.trim(), dstPrefix: trimPrefix(input.dst.prefix.trim()),
       include: cleanList(input.include), exclude: cleanList(input.exclude),

@@ -9,12 +9,13 @@ import { Icon } from "@/components/icons/Icon";
 import { ProviderBadge, ProviderLogo, s3Url } from "@/components/ProviderBadge";
 import { Select } from "@/components/Select";
 import { NumberField } from "@/components/NumberField";
-import { createJob, startPreview } from "./actions";
+import { Combobox } from "@/components/Combobox";
+import { createJob, fetchBuckets, startPreview } from "./actions";
 
 type Conn = { id: number; name: string; provider: string; region: string; endpoint: string | null };
 type Form = {
   srcConn: string; srcBucket: string; srcPrefix: string; dstConn: string; dstBucket: string; dstPrefix: string;
-  name: string; mode: "copy" | "mirror"; compare: JobInput["compare"]; transfers: string;
+  name: string; mode: "copy" | "mirror"; transfers: string;
   include: string; exclude: string; threshold: string;
 };
 
@@ -32,7 +33,7 @@ export function Wizard({ connections }: { connections: Conn[] }) {
   const [f, setF] = useState<Form>({
     srcConn: String(connections[0]?.id ?? ""), srcBucket: "", srcPrefix: "",
     dstConn: String(connections[1]?.id ?? connections[0]?.id ?? ""), dstBucket: "", dstPrefix: "",
-    name: "", mode: "copy", compare: "checksum", transfers: "8", include: "", exclude: "", threshold: "5",
+    name: "", mode: "copy", transfers: "8", include: "", exclude: "", threshold: "5",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<{ jobId: string; runId: number } | null>(null);
@@ -51,7 +52,7 @@ export function Wizard({ connections }: { connections: Conn[] }) {
     );
 
   const toInput = (): JobInput => ({
-    name: f.name.trim(), mode: f.mode, compare: f.compare,
+    name: f.name.trim(), mode: f.mode,
     src: { connectionId: Number(f.srcConn), bucket: f.srcBucket, prefix: f.srcPrefix },
     dst: { connectionId: Number(f.dstConn), bucket: f.dstBucket, prefix: f.dstPrefix },
     transfers: Number(f.transfers), deleteThresholdPct: Number(f.threshold),
@@ -120,6 +121,16 @@ function Err({ msg, id }: { msg?: string; id: string }) {
 function Endpoint({ side, f, set, errors, connections }: FieldProps & { side: "src" | "dst"; connections: Conn[] }) {
   const k = (s: "Conn" | "Bucket" | "Prefix") => `${side}${s}` as const;
   const overlapErr = side === "dst" ? errors.dst : undefined;
+  const connId = f[k("Conn")];
+  const [buckets, setBuckets] = useState<{ conn: string; list?: string[]; error?: string } | null>(null);
+  useEffect(() => {
+    let stale = false;
+    fetchBuckets(Number(connId)).then((r) => {
+      if (!stale) setBuckets(r.ok ? { conn: connId, list: r.buckets } : { conn: connId, error: r.message });
+    });
+    return () => { stale = true; };
+  }, [connId]);
+  const loaded = buckets?.conn === connId ? buckets : null;
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -141,12 +152,15 @@ function Endpoint({ side, f, set, errors, connections }: FieldProps & { side: "s
         <Err id={`${side}ConnectionId-err`} msg={errors[`${side}ConnectionId`]} />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <label className={label}>
-          Bucket
-          <input value={f[k("Bucket")]} onChange={(e) => set(k("Bucket"), e.target.value)} className={`${input} font-mono`}
-            placeholder="ten-bucket" autoComplete="off" spellCheck={false} aria-invalid={!!errors[`${side}Bucket`]} aria-describedby={`${side}Bucket-err`} />
+        <div className={label}>
+          <label htmlFor={`${side}Bucket`}>Bucket</label>
+          <Combobox id={`${side}Bucket`} value={f[k("Bucket")]} onChange={(v) => set(k("Bucket"), v)}
+            options={loaded?.list ?? []} placeholder={loaded ? "Chọn hoặc gõ tên bucket" : "Đang tải bucket…"}
+            empty={loaded?.list ? (loaded.list.length ? "Không có bucket khớp — vẫn dùng tên đã gõ" : "Connection chưa có bucket nào") : undefined}
+            invalid={!!errors[`${side}Bucket`]} describedBy={`${side}Bucket-err ${side}Bucket-hint`} />
+          {loaded?.error && <span id={`${side}Bucket-hint`} className="text-xs font-normal text-[#B54708]">Không liệt kê được bucket ({loaded.error}) — gõ tên bucket.</span>}
           <Err id={`${side}Bucket-err`} msg={errors[`${side}Bucket`]} />
-        </label>
+        </div>
         <label className={label}>
           Prefix (thư mục)
           <input value={f[k("Prefix")]} onChange={(e) => set(k("Prefix"), e.target.value)} className={`${input} font-mono`}
@@ -180,9 +194,8 @@ function Options({ f, set, errors }: FieldProps) {
       </div>
       <label className={label}>
         Tên job
-        <input value={f.name} onChange={(e) => set("name", e.target.value)} className={`${input} font-mono`} placeholder="invoices-backup"
+        <input value={f.name} onChange={(e) => set("name", e.target.value)} className={input} placeholder="Backup hoá đơn"
           autoComplete="off" spellCheck={false} aria-invalid={!!errors.name} aria-describedby="name-err" />
-        <span className="text-xs font-normal text-muted">Chữ thường, số và dấu “-”.</span>
         <Err id="name-err" msg={errors.name} />
       </label>
       <fieldset className="flex flex-col gap-2">
@@ -191,14 +204,9 @@ function Options({ f, set, errors }: FieldProps) {
           <Radio name="mode" value="copy" current={f.mode} onPick={(v) => set("mode", v)} title="Copy (một chiều)" desc="Chép file mới/đã đổi từ nguồn sang đích. Không bao giờ xoá ở đích." />
           <Radio name="mode" value="mirror" current={f.mode} onPick={(v) => set("mode", v)} title="Mirror" desc="Đích giống hệt nguồn: copy file thay đổi và xoá file ở đích không còn ở nguồn." />
         </div>
-      </fieldset>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-[13px] font-semibold text-ink-2">So sánh file bằng</legend>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Radio name="compare" value="checksum" current={f.compare} onPick={(v) => set("compare", v)} title="Size + ETag" desc="Mặc định, chính xác" />
-          <Radio name="compare" value="modtime" current={f.compare} onPick={(v) => set("compare", v)} title="Size + thời gian sửa" />
-          <Radio name="compare" value="size" current={f.compare} onPick={(v) => set("compare", v)} title="Chỉ size" desc="Nhanh nhất" />
-        </div>
+        <span className="flex items-center gap-1.5 text-xs text-muted">
+          <Icon name="circle-check" size={14} /> File được so sánh bằng size + ETag (checksum): chậm hơn với bucket lớn nhưng chính xác.
+        </span>
       </fieldset>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className={label}>

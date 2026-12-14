@@ -53,7 +53,7 @@ export function ConnectionForm({ initial, onClose }: { initial: ConnJson | null;
         </div>
       </fieldset>
       <label className={label}>Tên
-        <input name="name" defaultValue={initial?.name} required className={`${input} font-mono`} placeholder="aws-backup" aria-describedby="name-err" />
+        <input name="name" defaultValue={initial?.name} required className={input} placeholder="AWS kế toán" aria-describedby="name-err" />
         {fieldErr("name")}
       </label>
       <label className={label}>Region

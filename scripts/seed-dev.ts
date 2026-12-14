@@ -39,7 +39,7 @@ const have = new Set(listJobs(db, "all").map((j) => j.name));
 for (const j of jobsWanted) {
   if (have.has(j.name)) continue;
   const { jobId, runId } = createDraftJob(db, {
-    name: j.name, mode: j.mode, compare: "checksum", include: [], exclude: [], transfers: 8, deleteThresholdPct: 5,
+    name: j.name, mode: j.mode, include: [], exclude: [], transfers: 8, deleteThresholdPct: 5,
     src: { connectionId: idA, bucket: j.src, prefix: "2026" }, dst: { connectionId: idB, bucket: "backup", prefix: j.dst },
   });
   // seed không chờ dry run: đánh dấu xong để tạo job ngay, run đầu tiên do người dùng bấm

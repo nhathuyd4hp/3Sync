@@ -2,7 +2,7 @@ import { eq, or, sql } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import { connections, jobs, PROVIDERS } from "@/db/schema";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
-import { isUniqueViolation, ValidationError } from "@/lib/errors";
+import { cleanName, isUniqueViolation, ValidationError } from "@/lib/errors";
 
 export type Provider = (typeof PROVIDERS)[number];
 export type S3Secret = { accessKeyId: string; secretAccessKey: string };
@@ -22,10 +22,8 @@ export class ConnectionInUseError extends Error {
   }
 }
 
-const NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 function validate(input: Omit<ConnectionInput, "secretAccessKey">) {
-  if (!NAME_RE.test(input.name)) throw new ValidationError("name", "Tên chỉ gồm chữ thường, số và dấu '-', 2–63 ký tự");
   if (!PROVIDERS.includes(input.provider)) throw new ValidationError("provider", "Nhà cung cấp không hợp lệ");
   if (!input.region.trim()) throw new ValidationError("region", "Cần nhập region");
   if (!input.accessKeyId.trim()) throw new ValidationError("accessKeyId", "Cần nhập Access key ID");
@@ -71,6 +69,7 @@ function uniqueName<T>(fn: () => T): T {
 }
 
 export function createConnection(db: DB, input: ConnectionInput): ConnectionView {
+  input = { ...input, name: cleanName(input.name) };
   validate(input);
   if (!input.secretAccessKey) throw new ValidationError("secretAccessKey", "Cần nhập Secret access key");
   const secret: S3Secret = { accessKeyId: input.accessKeyId.trim(), secretAccessKey: input.secretAccessKey };
@@ -83,6 +82,7 @@ export function createConnection(db: DB, input: ConnectionInput): ConnectionView
 export function updateConnection(
   db: DB, id: number, input: Omit<ConnectionInput, "secretAccessKey"> & { secretAccessKey?: string },
 ): ConnectionView {
+  input = { ...input, name: cleanName(input.name) };
   validate(input);
   const { secret: old } = loadConnectionWithSecret(db, id);
   const secret: S3Secret = { accessKeyId: input.accessKeyId.trim(), secretAccessKey: input.secretAccessKey || old.secretAccessKey };

@@ -25,7 +25,9 @@ describe("connections", () => {
 
   it("validate tên, endpoint, trùng tên", () => {
     const db = testDb();
-    expect(() => createConnection(db, { ...input, name: "Bad Name" })).toThrow(ValidationError);
+    expect(() => createConnection(db, { ...input, name: "   " })).toThrow(ValidationError);
+    expect(() => createConnection(db, { ...input, name: "x".repeat(81) })).toThrow(ValidationError);
+    expect(createConnection(db, { ...input, name: "  Kho S3 Kế toán (prod)  " }).name).toBe("Kho S3 Kế toán (prod)");
     expect(() => createConnection(db, { ...input, endpoint: undefined })).toThrow(ValidationError);
     expect(() => createConnection(db, { ...input, endpoint: "ftp://x" })).toThrow(ValidationError);
     expect(() => createConnection(db, { ...input, provider: "AWS", endpoint: undefined })).not.toThrow();
