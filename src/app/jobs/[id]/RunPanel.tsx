@@ -182,22 +182,26 @@ function FileTable({ data, filesLimit, page, onPage }: { data: RunData; filesLim
   return (
     <>
       <div className="overflow-x-auto">
-        <table className="t min-w-[640px]">
+        <table className="t min-w-[640px] table-fixed">
           <thead>
             <tr>
-              <th scope="col" className={`${th} w-[55%]`}>Đường dẫn</th>
-              <th scope="col" className={th}>Thao tác</th>
-              <th scope="col" className={th}>Kích thước</th>
-              <th scope="col" className={th}>Kết quả</th>
+              <th scope="col" className={th}>Đường dẫn</th>
+              <th scope="col" className={`${th} w-[92px]`}>Thao tác</th>
+              <th scope="col" className={`${th} w-[104px]`}>Kích thước</th>
+              <th scope="col" className={`${th} w-[96px]`}>Kết quả</th>
             </tr>
           </thead>
           <tbody>
             {files.map((f) => (
               <tr key={f.id}>
-                <td className="break-all px-4 py-2 font-mono text-xs">{f.path || "—"}</td>
+                <td className="px-4 py-2"><div className="truncate font-mono text-xs" data-tip={f.path || undefined}>{f.path || "—"}</div></td>
                 <td className="px-4 py-2 text-xs font-semibold">{f.op?.toUpperCase() ?? "—"}</td>
                 <td className="px-4 py-2 text-xs">{f.size !== null ? formatBytes(f.size) : "—"}</td>
-                <td className={`px-4 py-2 text-xs ${f.result === "error" ? "text-danger" : ""}`}>{f.result === "error" ? f.message : RESULT[f.result]}</td>
+                <td className={`px-4 py-2 text-xs ${f.result === "error" ? "text-danger" : ""}`}>
+                  {f.result === "error"
+                    ? <div className="truncate" data-tip={f.message || undefined} data-tip-end>{f.message || RESULT.error}</div>
+                    : RESULT[f.result]}
+                </td>
               </tr>
             ))}
           </tbody>
