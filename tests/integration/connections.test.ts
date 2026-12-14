@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { testDb } from "../helpers/db";
+import { jobs } from "@/db/schema";
+import { ValidationError } from "@/lib/errors";
+import {
+  ConnectionInUseError, createConnection, deleteConnection, listConnections,
+  loadConnectionWithSecret, updateConnection, type ConnectionInput,
+} from "@/server/connections";
+
+const input: ConnectionInput = {
+  name: "minio-a", provider: "Minio", region: "us-east-1", endpoint: "http://localhost:9101",
+  pathStyle: true, accessKeyId: "minioadmin", secretAccessKey: "TOPSECRET",
+};
+
+describe("connections", () => {
+  it("tạo connection, chỉ trả key hint, không lộ secret", () => {
+    const db = testDb();
+    const v = createConnection(db, input);
+    expect(v.keyHint).toBe("…dmin");
+    expect(v.jobCount).toBe(0);
+    expect(JSON.stringify(listConnections(db))).not.toContain("TOPSECRET");
+    expect(JSON.stringify(v)).not.toContain("TOPSECRET");
+    expect(loadConnectionWithSecret(db, v.id).secret).toEqual({ accessKeyId: "minioadmin", secretAccessKey: "TOPSECRET" });
+  });
+
+  it("validate tên, endpoint, trùng tên", () => {
+    const db = testDb();
+    expect(() => createConnection(db, { ...input, name: "Bad Name" })).toThrow(ValidationError);
+    expect(() => createConnection(db, { ...input, endpoint: undefined })).toThrow(ValidationError);
+    expect(() => createConnection(db, { ...input, endpoint: "ftp://x" })).toThrow(ValidationError);
+    expect(() => createConnection(db, { ...input, provider: "AWS", endpoint: undefined })).not.toThrow();
+    createConnection(db, { ...input, name: "dup" });
+    try { createConnection(db, { ...input, name: "dup" }); expect.unreachable(); }
+    catch (e) { expect(e).toBeInstanceOf(ValidationError); expect((e as ValidationError).field).toBe("name"); }
+  });
+
+  it("không xoá được connection đang được job dùng (kể cả job nháp)", () => {
+    const db = testDb();
+    const c = createConnection(db, input);
+    db.insert(jobs).values({
+      id: "job_abcd", name: "j", mode: "copy", srcConnectionId: c.id, srcBucket: "a", srcPrefix: "",
+      dstConnectionId: c.id, dstBucket: "b", dstPrefix: "", compare: "checksum", include: [], exclude: [], draft: true,
+    }).run();
+    try { deleteConnection(db, c.id); expect.unreachable(); }
+    catch (e) { expect(e).toBeInstanceOf(ConnectionInUseError); expect((e as ConnectionInUseError).jobCount).toBe(1); }
+    expect(listConnections(db)[0].jobCount).toBe(1);
+  });
+
+  it("xoá connection không dùng", () => {
+    const db = testDb();
+    const c = createConnection(db, input);
+    deleteConnection(db, c.id);
+    expect(listConnections(db)).toHaveLength(0);
+  });
+
+  it("update với secret rỗng giữ secret cũ, đổi access key thì đổi hint", () => {
+    const db = testDb();
+    const c = createConnection(db, input);
+    const v = updateConnection(db, c.id, { ...input, accessKeyId: "NEWKEY99", secretAccessKey: "" });
+    expect(v.keyHint).toBe("…EY99");
+    expect(loadConnectionWithSecret(db, c.id).secret).toEqual({ accessKeyId: "NEWKEY99", secretAccessKey: "TOPSECRET" });
+    updateConnection(db, c.id, { ...input, secretAccessKey: "S2" });
+    expect(loadConnectionWithSecret(db, c.id).secret.secretAccessKey).toBe("S2");
+  });
+});
