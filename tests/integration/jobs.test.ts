@@ -173,7 +173,13 @@ describe("runs", () => {
     expect(getRun(db, r, "delete")!.files.map((f) => f.path)).toEqual(["b"]);
     expect(getRun(db, r, "error")!.files.map((f) => f.path)).toEqual(["c"]);
     expect(getRun(db, 9999)).toBeNull();
-    expect(listRuns(db, jobId)[0].id).toBe(r);
+    // file "dự kiến" của bước kiểm tra chỉ hiện ở dry run và run bị chặn
+    db.insert(runFiles).values({ runId: r, path: "p", op: "delete", result: "planned" }).run();
+    expect(getRun(db, r)!.files.map((f) => f.path)).not.toContain("p");
+    const b = setStatus(db, jobId, "blocked");
+    db.insert(runFiles).values({ runId: b, path: "p", op: "delete", result: "planned" }).run();
+    expect(getRun(db, b, "delete")!.files.map((f) => f.path)).toEqual(["p"]);
+    expect(listRuns(db, jobId).map((x) => x.id).slice(0, 2)).toEqual([b, r]);
   });
 
   it("requestCancel: run đang chờ huỷ ngay, run đang chạy thì đặt cờ", () => {

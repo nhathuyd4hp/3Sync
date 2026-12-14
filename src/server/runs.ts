@@ -16,7 +16,10 @@ export function getRun(db: DB, runId: number, op: RunOp = "all"): { run: RunRow;
     op === "error" ? eq(runFiles.result, "error")
     : op === "all" ? undefined
     : and(eq(runFiles.op, op), ne(runFiles.result, "error"));
-  const files = db.select().from(runFiles).where(and(eq(runFiles.runId, runId), filter))
+  // file "dự kiến" chỉ có nghĩa với dry run và run bị chặn; run thật đã có danh sách thật
+  const showPlanned = run.trigger === "dry_run" || run.status === "blocked";
+  const files = db.select().from(runFiles)
+    .where(and(eq(runFiles.runId, runId), filter, showPlanned ? undefined : ne(runFiles.result, "planned")))
     .orderBy(sql`${runFiles.result} = 'error' desc`, asc(runFiles.id)).limit(FILES_PAGE).all();
   return { run, files };
 }

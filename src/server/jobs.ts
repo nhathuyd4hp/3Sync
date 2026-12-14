@@ -24,7 +24,7 @@ export type JobRow = {
   id: string; name: string; mode: "copy" | "mirror"; src: Side; dst: Side; status: JobStatus; lastRun: LastRun | null;
 };
 export type JobDetail = JobRow & {
-  compare: JobInput["compare"]; include: string[]; exclude: string[]; transfers: number; deleteThresholdPct: number;
+  compare: JobInput["compare"]; include: string[]; exclude: string[]; transfers: number; deleteThresholdPct: number; draft: boolean;
 };
 
 export class RunActiveError extends Error {
@@ -149,7 +149,7 @@ function toRows(db: DB, joined: Joined[]): JobDetail[] {
       id: job.id, name: job.name, mode: job.mode, status, lastRun,
       src: { connectionId: job.srcConnectionId, bucket: job.srcBucket, prefix: job.srcPrefix, connectionName: src.name, provider: src.provider, region: src.region },
       dst: { connectionId: job.dstConnectionId, bucket: job.dstBucket, prefix: job.dstPrefix, connectionName: dst.name, provider: dst.provider, region: dst.region },
-      compare: job.compare, include: job.include, exclude: job.exclude, transfers: job.transfers, deleteThresholdPct: job.deleteThresholdPct,
+      compare: job.compare, include: job.include, exclude: job.exclude, transfers: job.transfers, deleteThresholdPct: job.deleteThresholdPct, draft: job.draft,
     };
   });
 }

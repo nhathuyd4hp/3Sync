@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDb } from "@/db/client";
 import { runnerStatus } from "@/server/runs";
-import { NavLink } from "./NavLink";
+import { LiveNavLinks, NavLinks } from "./NavLink";
 
 async function RunnerBox() {
   await connection();
@@ -25,8 +25,9 @@ export function Sidebar() {
         <span className="text-base font-bold">SyncHub</span>
       </div>
       <nav className="flex gap-0.5 sm:flex-col" aria-label="Điều hướng chính">
-        <NavLink href="/" match="/" icon="refresh-cw">Sync jobs</NavLink>
-        <NavLink href="/connections" match="/connections" icon="database">Connections</NavLink>
+        <Suspense fallback={<NavLinks />}>
+          <LiveNavLinks />
+        </Suspense>
       </nav>
       <div className="mt-auto hidden flex-col gap-1 rounded-[10px] sm:flex border border-line bg-[#F9FAFB] p-3">
         <span className="text-xs font-semibold">Runner</span>

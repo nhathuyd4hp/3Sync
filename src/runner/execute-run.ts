@@ -9,7 +9,9 @@ import { parseLogLine } from "@/sync/log";
 import { AbortedError, errorMessage, rcloneSize, RcloneError, runRclone } from "@/sync/rclone";
 import { remoteEnv, remotePath } from "@/sync/remote";
 
-const SAMPLE_PLANNED = 20;
+// mẫu file "dự kiến": ít file copy, nhiều file xoá hơn để người duyệt thấy được sẽ xoá gì
+const SAMPLE_COPY = 20;
+const SAMPLE_DELETE = 200;
 const FLUSH_MS = 2000;
 
 type FileRow = typeof runFiles.$inferInsert;
@@ -62,11 +64,13 @@ export async function executeRun(
 
     let plannedCopy = 0, plannedDelete = 0, bytesTotal = 0, lastError = "";
     const samples: FileRow[] = [];
+    let sampledCopy = 0, sampledDelete = 0;
     const dry = await runRclone(syncArgs(job, srcPath, dstPath, { dryRun: true }), env, (line) => {
       const ev = parseLogLine(line);
       if (ev.kind === "file" && ev.dryRun) {
         if (ev.op === "copy") { plannedCopy++; bytesTotal += ev.size ?? 0; } else plannedDelete++;
-        if (samples.length < SAMPLE_PLANNED) samples.push({ runId, path: ev.path, op: ev.op, size: ev.size, result: "planned" });
+        const take = ev.op === "copy" ? sampledCopy++ < SAMPLE_COPY : sampledDelete++ < SAMPLE_DELETE;
+        if (take) samples.push({ runId, path: ev.path, op: ev.op, size: ev.size, result: "planned" });
       }
       lastError = errorMessage(line) ?? lastError;
     }, ac.signal);

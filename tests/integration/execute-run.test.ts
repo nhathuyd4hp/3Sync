@@ -67,6 +67,15 @@ describe("executeRun", () => {
     expect(await listBucket("b", dstBucket)).toEqual(["x", "y1", "y2", "y3"]);
   });
 
+  it("run bị chặn giữ đủ mẫu file sẽ xoá (không bị file copy chiếm hết)", async () => {
+    const { db, runId } = await setup({ mode: "mirror", src: many(25), dst: { y1: "", y2: "", y3: "" } });
+    await executeRun(db, runId);
+    expect(getRun(db, runId).status).toBe("blocked");
+    const planned = files(db, runId).filter((f) => f.result === "planned");
+    expect(planned.filter((f) => f.op === "delete").map((f) => f.path).sort()).toEqual(["y1", "y2", "y3"]);
+    expect(planned.filter((f) => f.op === "copy")).toHaveLength(20);
+  });
+
   it("mirror đã duyệt đúng số: chạy", async () => {
     const { db, runId, dstBucket } = await setup({ mode: "mirror", src: { x: "1" }, dst: { x: "1", y1: "", y2: "", y3: "" }, approvedDelete: 3 });
     await executeRun(db, runId);

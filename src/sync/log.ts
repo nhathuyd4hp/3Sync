@@ -31,7 +31,8 @@ export function parseLogLine(line: string): LogEvent {
     };
   }
   if (j.level === "error") return { kind: "error", path, message: j.msg ?? "" };
-  if (path !== null && j.msg?.startsWith("Copied (")) return { kind: "file", op: "copy", path, size, dryRun: false };
+  // "Copied (new)", "Copied (replaced existing)", và "Multi-thread Copied (new)" với file lớn
+  if (path !== null && /\bCopied \(/.test(j.msg ?? "")) return { kind: "file", op: "copy", path, size, dryRun: false };
   if (path !== null && j.msg === "Deleted") return { kind: "file", op: "delete", path, size, dryRun: false };
   return { kind: "other" };
 }

@@ -89,6 +89,10 @@ describe("parseLogLine", () => {
     expect(ev).toContainEqual({ kind: "error", path: "g2.txt", message: "Got fatal error on delete: --max-delete threshold reached" });
     expect(ev.find((e) => e.kind === "stats")).toMatchObject({ fatal: true, lastError: "failed to delete 1 files", errors: 2 });
   });
+  it("file lớn chép bằng multi-thread vẫn tính là copy", () => {
+    const line = '{"time":"2026-12-14T11:25:30+07:00","level":"info","msg":"Multi-thread Copied (new)","size":1572864000,"object":"big.bin","objectType":"*s3.Object","source":"operations/copy.go:387"}';
+    expect(parseLogLine(line)).toEqual({ kind: "file", op: "copy", path: "big.bin", size: 1572864000, dryRun: false });
+  });
   it("dòng không phải JSON là other", () => {
     expect(parseLogLine("2026/12/14 03:35:03 ERROR : x")).toEqual({ kind: "other" });
     expect(parseLogLine("")).toEqual({ kind: "other" });

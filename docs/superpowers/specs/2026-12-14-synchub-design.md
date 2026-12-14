@@ -88,7 +88,7 @@ run_files     run_id, path, op ('copy'|'delete'), size?, result ('ok'|'error'|'p
 ```
 
 - **Credential** được mã hoá AES-256-GCM (`node:crypto`), khoá 32 byte **tự sinh ngẫu nhiên** lần đầu bật app và lưu ở `/data/app_secret` (quyền 600, cạnh file DB), các lần sau đọc lại *(user chọn: không phải tự tạo khoá)*. Có env `APP_SECRET` (32 byte, base64) thì dùng env thay cho file. Đánh đổi: khoá nằm cùng volume với DB, nên ai lấy được cả volume thì giải mã được; mã hoá chỉ bảo vệ khi file DB bị copy hoặc backup riêng ra ngoài. Không bao giờ trả `secret_enc` qua server action, route hay props. UI chỉ hiện `key_hint`. Mất file khoá (ví dụ xoá volume rồi chỉ khôi phục DB) thì phải nhập lại credential; sao lưu phải lấy cả `synchub.db` lẫn `app_secret`.
-- **`run_files`**: chỉ lưu file copy, delete, lỗi, và tối đa 20 file mẫu của dry run (`planned`). Không lưu file skip. Mỗi run lưu tối đa `RUN_FILES_LIMIT` (10.000) dòng không phải lỗi; dòng lỗi luôn được ghi.
+- **`run_files`**: chỉ lưu file copy, delete, lỗi, và mẫu file dự kiến của bước kiểm tra (`planned`: tối đa 20 file copy và 200 file xoá; chỉ hiển thị ở dry run và run bị chặn). Không lưu file skip. Mỗi run lưu tối đa `RUN_FILES_LIMIT` (10.000) dòng không phải lỗi; dòng lỗi luôn được ghi.
 - **Dọn dữ liệu** (khi bật app): xoá run đã kết thúc quá `RUN_RETENTION_DAYS` (30) ngày, và job nháp tạo quá 24h trước.
 - **Ràng buộc**: partial unique index trên `runs(job_id)` với `WHERE status IN ('queued','checking','running')`, đảm bảo mỗi job có tối đa một run đang hoạt động.
 

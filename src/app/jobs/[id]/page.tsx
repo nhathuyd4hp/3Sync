@@ -1,0 +1,150 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { getDb } from "@/db/client";
+import { getJob, type JobDetail } from "@/server/jobs";
+import { getRun, listRuns, type RunRow } from "@/server/runs";
+import { formatCount, formatDuration, formatWhen } from "@/lib/format";
+import { ACTIVE, toJson, type RunData } from "@/lib/run-view";
+import { StatusChip } from "@/components/StatusChip";
+import { ProviderBadge, s3Url } from "@/components/ProviderBadge";
+import { JobActions } from "./JobActions";
+import { RunPanel } from "./RunPanel";
+
+export default function JobPage(props: PageProps<"/jobs/[id]">) {
+  return (
+    <Suspense fallback={<p className="text-muted">Đang tải…</p>}>
+      <JobContent params={props.params} searchParams={props.searchParams} />
+    </Suspense>
+  );
+}
+
+async function JobContent({ params, searchParams }: Pick<PageProps<"/jobs/[id]">, "params" | "searchParams">) {
+  await connection();
+  const { id } = await params;
+  const sp = await searchParams;
+  const db = getDb();
+  const job = getJob(db, id);
+  if (!job || job.draft) notFound();
+  const runs = listRuns(db, id, 20);
+  const pickedId = Number(sp.run);
+  const selected = (pickedId && runs.find((r) => r.id === pickedId)) || runs[0];
+  const data = selected ? toJson<RunData>(getRun(db, selected.id)) : null;
+  const active = runs.find((r) => ACTIVE.includes(r.status));
+  const now = new Date();
+
+  return (
+    <>
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-muted">
+        <Link href="/" className="text-primary hover:text-primary-dark">Sync jobs</Link>
+        <span aria-hidden="true">/</span>
+        <span>{job.name}</span>
+      </nav>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-[26px] font-bold tracking-tight">{job.name}</h1>
+            <StatusChip status={job.status} />
+          </div>
+          <span className="text-muted">
+            {job.mode === "mirror" ? "Mirror" : "Copy"} · so sánh {COMPARE[job.compare]} · {job.transfers} luồng ·{" "}
+            <span className="font-mono text-xs">{job.id}</span>
+          </span>
+        </div>
+        <JobActions jobId={job.id} jobName={job.name} activeRunId={active?.id ?? null} />
+      </div>
+
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Side title="NGUỒN" side={job.src} />
+        <Side title="ĐÍCH" side={job.dst} />
+      </section>
+      {(job.include.length > 0 || job.exclude.length > 0) && (
+        <p className="-mt-2 font-mono text-xs text-muted">
+          {job.include.length > 0 && <>include: {job.include.join(", ")} </>}
+          {job.exclude.length > 0 && <>exclude: {job.exclude.join(", ")}</>}
+        </p>
+      )}
+
+      {data ? (
+        <RunPanel
+          key={data.run.id}
+          initial={data}
+          jobId={job.id}
+          mode={job.mode}
+          thresholdPct={job.deleteThresholdPct}
+          filesLimit={Number(process.env.RUN_FILES_LIMIT ?? 10000)}
+        />
+      ) : (
+        <section className="rounded-xl border border-line bg-white px-4 py-10 text-center text-muted">
+          Job chưa chạy lần nào. Bấm <b className="text-ink">Dry run</b> để xem trước, hoặc <b className="text-ink">Chạy ngay</b>.
+        </section>
+      )}
+
+      {runs.length > 0 && <History runs={runs} jobId={job.id} selectedId={data?.run.id} now={now} />}
+    </>
+  );
+}
+
+const COMPARE = { checksum: "size + ETag", modtime: "size + thời gian sửa", size: "chỉ size" };
+
+function Side({ title, side }: { title: string; side: JobDetail["src"] }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-line bg-white p-4">
+      <span className="text-xs font-semibold tracking-wide text-muted">{title}</span>
+      <span className="flex items-center gap-2 font-mono text-[13px]">
+        <ProviderBadge provider={side.provider} /> {s3Url(side.bucket, side.prefix)}
+      </span>
+      <span className="text-[13px] text-muted">Connection {side.connectionName} · {side.region}</span>
+    </div>
+  );
+}
+
+function resultText(r: RunRow): string {
+  const dur = r.startedAt && r.finishedAt ? ` · ${formatDuration(r.finishedAt.getTime() - r.startedAt.getTime())}` : "";
+  const kind = r.trigger === "dry_run" ? "Dry run · " : "";
+  switch (r.status) {
+    case "queued": return kind + "Đang chờ";
+    case "checking": return kind + "Đang kiểm tra";
+    case "running": return kind + "Đang chạy";
+    case "success": return kind + "Success" + dur;
+    case "partial": return `${kind}Partial · ${formatCount(r.errors)} lỗi`;
+    case "failed": return kind + "Failed" + dur;
+    case "cancelled": return kind + "Huỷ" + (r.statusReason ? ` · ${r.statusReason}` : "");
+    case "blocked": return "Chờ duyệt xoá";
+  }
+}
+
+function History({ runs, jobId, selectedId, now }: { runs: RunRow[]; jobId: string; selectedId?: number; now: Date }) {
+  const th = "bg-[#F9FAFB] px-4 py-2.5 text-xs font-semibold text-muted";
+  return (
+    <section className="flex flex-col rounded-xl border border-line bg-white">
+      <h2 className="border-b border-line px-4 py-3.5 text-base font-semibold">Lịch sử run</h2>
+      <div className="overflow-x-auto">
+        <table className="t min-w-[520px]">
+          <thead>
+            <tr>
+              <th scope="col" className={th}>Run</th>
+              <th scope="col" className={th}>Bắt đầu</th>
+              <th scope="col" className={th}>File</th>
+              <th scope="col" className={th}>Kết quả</th>
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map((r) => (
+              <tr key={r.id} className={r.id === selectedId ? "[&>*]:bg-primary-soft" : ""}>
+                <th scope="row" className="px-4 py-2.5 font-normal">
+                  <Link href={`/jobs/${jobId}?run=${r.id}`} scroll={false} aria-current={r.id === selectedId ? "true" : undefined}
+                    className="inline-flex min-h-11 items-center font-mono font-semibold text-primary hover:text-primary-dark">#{r.id}</Link>
+                </th>
+                <td className="px-4 py-2.5">{formatWhen(r.startedAt ?? r.createdAt, now)}</td>
+                <td className="px-4 py-2.5">{r.trigger === "dry_run" || r.status === "blocked" ? "—" : formatCount(r.copied + r.deleted)}</td>
+                <td className={`px-4 py-2.5 ${["failed", "partial", "blocked"].includes(r.status) ? "text-danger" : ""}`}>{resultText(r)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
