@@ -34,7 +34,6 @@ function RunnerCard({ running, queued }: { running: number | null; queued: numbe
         {stat(running, "đang chạy")}
         {stat(queued, "đang chờ")}
       </div>
-      <span className="text-[11px] text-muted">Chạy lần lượt từng run</span>
     </div>
   );
 }
