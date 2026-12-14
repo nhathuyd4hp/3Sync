@@ -1,0 +1,13 @@
+# Chỉ dùng cho dev và test tích hợp: 2 MinIO làm nguồn/đích.
+# Image minio/minio đã bị gỡ khỏi Docker Hub; dùng bản build MinIO của Chainguard.
+services:
+  minio-a:
+    image: cgr.dev/chainguard/minio
+    command: server /data
+    environment: { MINIO_ROOT_USER: minioadmin, MINIO_ROOT_PASSWORD: minioadmin }
+    ports: ["9101:9000"]
+  minio-b:
+    image: cgr.dev/chainguard/minio
+    command: server /data
+    environment: { MINIO_ROOT_USER: minioadmin, MINIO_ROOT_PASSWORD: minioadmin }
+    ports: ["9102:9000"]
