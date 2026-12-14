@@ -1,4 +1,4 @@
-import { eq, or, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import { connections, jobs, PROVIDERS } from "@/db/schema";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
@@ -12,7 +12,9 @@ export type ConnectionInput = {
 };
 export type ConnectionView = {
   id: number; name: string; provider: Provider; region: string; endpoint: string | null; pathStyle: boolean;
-  keyHint: string; lastCheckAt: Date | null; lastCheckOk: boolean | null; lastCheckError: string | null; jobCount: number;
+  keyHint: string; lastCheckAt: Date | null; lastCheckOk: boolean | null; lastCheckError: string | null;
+  /** job thật (không tính nháp của wizard bỏ dở) đang dùng connection này */
+  jobs: { id: string; name: string }[];
 };
 
 export class ConnectionInUseError extends Error {
@@ -40,14 +42,17 @@ const viewCols = {
   id: connections.id, name: connections.name, provider: connections.provider, region: connections.region,
   endpoint: connections.endpoint, pathStyle: connections.pathStyle, keyHint: connections.keyHint,
   lastCheckAt: connections.lastCheckAt, lastCheckOk: connections.lastCheckOk, lastCheckError: connections.lastCheckError,
-  // cột phải ghi kèm tên bảng: drizzle in cột không kèm bảng nên `id` trong subquery sẽ trỏ vào jobs.id
-  jobCount: sql<number>`(select count(*) from jobs j where j.src_connection_id = connections.id or j.dst_connection_id = connections.id)`,
 };
+const usedBy = (id: number) => and(eq(jobs.draft, false), or(eq(jobs.srcConnectionId, id), eq(jobs.dstConnectionId, id)));
+
+function withJobs(db: DB, row: Omit<ConnectionView, "jobs">): ConnectionView {
+  return { ...row, jobs: db.select({ id: jobs.id, name: jobs.name }).from(jobs).where(usedBy(row.id)).orderBy(jobs.name).all() };
+}
 
 function getView(db: DB, id: number): ConnectionView {
   const row = db.select(viewCols).from(connections).where(eq(connections.id, id)).get();
   if (!row) throw new ValidationError("id", "Không tìm thấy connection");
-  return row;
+  return withJobs(db, row);
 }
 
 function fields(input: Omit<ConnectionInput, "secretAccessKey">) {
@@ -93,14 +98,17 @@ export function updateConnection(
 }
 
 export function listConnections(db: DB): ConnectionView[] {
-  return db.select(viewCols).from(connections).orderBy(connections.name).all();
+  return db.select(viewCols).from(connections).orderBy(connections.name).all().map((r) => withJobs(db, r));
 }
 
 export function deleteConnection(db: DB, id: number): void {
-  const n = db.select({ n: sql<number>`count(*)` }).from(jobs)
-    .where(or(eq(jobs.srcConnectionId, id), eq(jobs.dstConnectionId, id))).get()!.n;
-  if (n > 0) throw new ConnectionInUseError(n);
-  db.delete(connections).where(eq(connections.id, id)).run();
+  db.transaction((tx) => {
+    const n = tx.select({ n: sql<number>`count(*)` }).from(jobs).where(usedBy(id)).get()!.n;
+    if (n > 0) throw new ConnectionInUseError(n);
+    // nháp của wizard bỏ dở: không hiện ở đâu cả nên không được chặn việc xoá (run của nó xoá theo cascade)
+    tx.delete(jobs).where(and(eq(jobs.draft, true), or(eq(jobs.srcConnectionId, id), eq(jobs.dstConnectionId, id)))).run();
+    tx.delete(connections).where(eq(connections.id, id)).run();
+  });
 }
 
 export function loadConnectionWithSecret(db: DB, id: number): { conn: typeof connections.$inferSelect; secret: S3Secret } {

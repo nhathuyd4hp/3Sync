@@ -1,3 +1,4 @@
+import type { DB } from "@/db/client";
 import { describe, expect, it } from "vitest";
 import { testDb } from "../helpers/db";
 import { jobs } from "@/db/schema";
@@ -17,7 +18,7 @@ describe("connections", () => {
     const db = testDb();
     const v = createConnection(db, input);
     expect(v.keyHint).toBe("…dmin");
-    expect(v.jobCount).toBe(0);
+    expect(v.jobs).toEqual([]);
     expect(JSON.stringify(listConnections(db))).not.toContain("TOPSECRET");
     expect(JSON.stringify(v)).not.toContain("TOPSECRET");
     expect(loadConnectionWithSecret(db, v.id).secret).toEqual({ accessKeyId: "minioadmin", secretAccessKey: "TOPSECRET" });
@@ -36,16 +37,28 @@ describe("connections", () => {
     catch (e) { expect(e).toBeInstanceOf(ValidationError); expect((e as ValidationError).field).toBe("name"); }
   });
 
-  it("không xoá được connection đang được job dùng (kể cả job nháp)", () => {
+  const addJob = (db: DB, connId: number, id: string, name: string, draft: boolean) => db.insert(jobs).values({
+    id, name, mode: "copy", srcConnectionId: connId, srcBucket: "a", srcPrefix: "",
+    dstConnectionId: connId, dstBucket: "b", dstPrefix: "", compare: "checksum", include: [], exclude: [], draft,
+  }).run();
+
+  it("không xoá được connection đang được job thật dùng; liệt kê tên job", () => {
     const db = testDb();
     const c = createConnection(db, input);
-    db.insert(jobs).values({
-      id: "job_abcd", name: "j", mode: "copy", srcConnectionId: c.id, srcBucket: "a", srcPrefix: "",
-      dstConnectionId: c.id, dstBucket: "b", dstPrefix: "", compare: "checksum", include: [], exclude: [], draft: true,
-    }).run();
+    addJob(db, c.id, "job_abcd", "Backup hoá đơn", false);
     try { deleteConnection(db, c.id); expect.unreachable(); }
     catch (e) { expect(e).toBeInstanceOf(ConnectionInUseError); expect((e as ConnectionInUseError).jobCount).toBe(1); }
-    expect(listConnections(db)[0].jobCount).toBe(1);
+    expect(listConnections(db)[0].jobs).toEqual([{ id: "job_abcd", name: "Backup hoá đơn" }]);
+  });
+
+  it("job nháp (wizard bỏ dở) không tính là đang dùng và bị xoá theo connection", () => {
+    const db = testDb();
+    const c = createConnection(db, input);
+    addJob(db, c.id, "job_d1", "nháp", true);
+    expect(listConnections(db)[0].jobs).toEqual([]);
+    deleteConnection(db, c.id);
+    expect(listConnections(db)).toEqual([]);
+    expect(db.select().from(jobs).all()).toEqual([]);
   });
 
   it("xoá connection không dùng", () => {

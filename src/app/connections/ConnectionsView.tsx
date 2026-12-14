@@ -1,5 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import type { ConnectionView } from "@/server/connections";
 import { formatWhen } from "@/lib/format";
 import { Icon } from "@/components/icons/Icon";
@@ -39,14 +40,14 @@ export function ConnectionsView({ connections }: { connections: ConnJson[] }) {
           <p className="px-4 py-10 text-center text-muted">Chưa có connection nào. Thêm connection S3 đầu tiên ở phía trên.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="t min-w-[960px]">
+            <table className="t min-w-[940px]">
               <thead>
                 <tr>
-                  <th scope="col" className={`${th} w-[17%]`}>Tên</th>
-                  <th scope="col" className={`${th} w-[25%]`}>Endpoint</th>
-                  <th scope="col" className={`${th} w-[10%]`}>Access key</th>
-                  <th scope="col" className={`${th} w-[8%]`}>Dùng bởi</th>
-                  <th scope="col" className={`${th} w-[17%]`}>Trạng thái</th>
+                  <th scope="col" className={`${th} w-[16%]`}>Tên</th>
+                  <th scope="col" className={`${th} w-[23%]`}>Endpoint</th>
+                  <th scope="col" className={`${th} w-[9%]`}>Access key</th>
+                  <th scope="col" className={`${th} w-[13%]`}>Dùng bởi</th>
+                  <th scope="col" className={`${th} w-[15%]`}>Trạng thái</th>
                   <th scope="col" className={`${th} w-[12%]`}>Kiểm tra lần cuối</th>
                   <th scope="col" className={`${th} w-[11%]`}><span className="sr-only">Thao tác</span></th>
                 </tr>
@@ -79,11 +80,20 @@ function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
       <td className="px-4 py-3.5">
         <div className="flex flex-col gap-0.5">
           <span className="break-all font-mono text-xs">{c.endpoint ?? "s3.amazonaws.com"}</span>
-          <span className="text-xs text-muted">{PROVIDER_NAME[c.provider]} · {c.region}{c.pathStyle && " · path-style"}</span>
+          <span className="whitespace-nowrap text-xs text-muted">{PROVIDER_NAME[c.provider]} · {c.region}{c.pathStyle && " · path-style"}</span>
         </div>
       </td>
       <td className="px-4 py-3.5 font-mono text-xs">{c.keyHint}</td>
-      <td className="px-4 py-3.5">{c.jobCount} job</td>
+      <td className="px-4 py-3.5">
+        {c.jobs.length === 0 ? <span className="text-muted">—</span> : (
+          <div className="flex flex-col items-start gap-0.5">
+            {c.jobs.slice(0, 3).map((j) => (
+              <Link key={j.id} href={`/jobs/${j.id}`} className="max-w-full truncate text-[13px] font-medium text-ink hover:text-primary">{j.name}</Link>
+            ))}
+            {c.jobs.length > 3 && <span className="text-xs text-muted">+{c.jobs.length - 3} job khác</span>}
+          </div>
+        )}
+      </td>
       <td className="px-4 py-3.5">
         <div className="flex flex-col items-start gap-1" data-tip={note?.text || undefined}>
           {pending ? <Chip label="Đang kiểm tra" tone="blue" />
