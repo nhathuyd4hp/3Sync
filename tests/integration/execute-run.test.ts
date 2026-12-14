@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { testDb } from "../helpers/db";
+import { freshBucket, listBucket, minioConn } from "../helpers/minio";
+import { jobs, runFiles, runs } from "@/db/schema";
+import { createConnection, type ConnectionInput } from "@/server/connections";
+import { executeRun } from "@/runner/execute-run";
+import type { DB } from "@/db/client";
+
+type Setup = {
+  mode?: "copy" | "mirror"; src: Record<string, string>; dst: Record<string, string>;
+  trigger?: "manual" | "dry_run"; approvedDelete?: number; cancelRequested?: boolean; dstConn?: Partial<ConnectionInput>;
+};
+
+async function setup(s: Setup) {
+  const db = testDb();
+  const a = createConnection(db, minioConn("a"));
+  const b = createConnection(db, minioConn("b", s.dstConn));
+  const srcBucket = await freshBucket("a", s.src);
+  const dstBucket = await freshBucket("b", s.dst);
+  db.insert(jobs).values({
+    id: "job_0001", name: "j", mode: s.mode ?? "copy", srcConnectionId: a.id, srcBucket, srcPrefix: "",
+    dstConnectionId: b.id, dstBucket, dstPrefix: "", compare: "checksum", include: [], exclude: [],
+  }).run();
+  const run = db.insert(runs).values({
+    jobId: "job_0001", trigger: s.trigger ?? "manual", status: "queued",
+    approvedDelete: s.approvedDelete ?? null, cancelRequested: s.cancelRequested ?? false,
+  }).returning().get();
+  return { db, runId: run.id, srcBucket, dstBucket };
+}
+const getRun = (db: DB, id: number) => db.select().from(runs).where(eq(runs.id, id)).get()!;
+const files = (db: DB, id: number) => db.select().from(runFiles).where(eq(runFiles.runId, id)).all();
+const many = (n: number, pre = "f") => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${pre}${i}.txt`, `body ${i}`]));
+
+describe("executeRun", () => {
+  it("copy: chép file mới, success", async () => {
+    const { db, runId, dstBucket } = await setup({ src: { "a.txt": "A", "thư mục/b c.txt": "BC" }, dst: {} });
+    await executeRun(db, runId);
+    const r = getRun(db, runId);
+    expect(r.status).toBe("success");
+    expect(r.copied).toBe(2);
+    expect(r.plannedCopy).toBe(2);
+    expect(r.startedAt).not.toBeNull(); expect(r.finishedAt).not.toBeNull();
+    expect(await listBucket("b", dstBucket)).toEqual(["a.txt", "thư mục/b c.txt"]);
+    expect(files(db, runId).filter((f) => f.result === "ok")).toHaveLength(2);
+  });
+
+  it("mirror trong ngưỡng: xoá file thừa", async () => {
+    const src = many(40);
+    const { db, runId, dstBucket } = await setup({ mode: "mirror", src, dst: { ...src, "extra.txt": "x" } });
+    await executeRun(db, runId);
+    const r = getRun(db, runId);
+    expect(r.status).toBe("success");
+    expect(r.deleted).toBe(1); expect(r.copied).toBe(0);
+    expect(r.plannedSkip).toBe(40); expect(r.dstTotal).toBe(41);
+    expect(await listBucket("b", dstBucket)).not.toContain("extra.txt");
+  });
+
+  it("mirror vượt ngưỡng: blocked, đích không đổi", async () => {
+    const { db, runId, dstBucket } = await setup({ mode: "mirror", src: { x: "1" }, dst: { x: "1", y1: "", y2: "", y3: "" } });
+    await executeRun(db, runId);
+    const r = getRun(db, runId);
+    expect(r.status).toBe("blocked");
+    expect(r.statusReason).toBe("vượt ngưỡng xoá: 3 file (75.0%)");
+    expect(r.plannedDelete).toBe(3);
+    expect(r.finishedAt).not.toBeNull();
+    expect(await listBucket("b", dstBucket)).toEqual(["x", "y1", "y2", "y3"]);
+  });
+
+  it("mirror đã duyệt đúng số: chạy", async () => {
+    const { db, runId, dstBucket } = await setup({ mode: "mirror", src: { x: "1" }, dst: { x: "1", y1: "", y2: "", y3: "" }, approvedDelete: 3 });
+    await executeRun(db, runId);
+    expect(getRun(db, runId)).toMatchObject({ status: "success", deleted: 3 });
+    expect(await listBucket("b", dstBucket)).toEqual(["x"]);
+  });
+
+  it("dry_run: không đổi đích, có số dự kiến", async () => {
+    const { db, runId, dstBucket } = await setup({ mode: "mirror", trigger: "dry_run", src: { x: "1", y: "2", z: "3" }, dst: { z: "3", old: "o" } });
+    await executeRun(db, runId);
+    expect(getRun(db, runId)).toMatchObject({ status: "success", plannedCopy: 2, plannedDelete: 1, plannedSkip: 1, dstTotal: 2, copied: 0, deleted: 0, bytesTotal: 2 });
+    expect(await listBucket("b", dstBucket)).toEqual(["old", "z"]);
+    const f = files(db, runId);
+    expect(f.length).toBe(3);
+    expect(f.every((x) => x.result === "planned")).toBe(true);
+  });
+
+  it("secret sai: failed, reason không chứa secret", async () => {
+    const { db, runId } = await setup({ src: { a: "1" }, dst: {}, dstConn: { secretAccessKey: "WRONG-SECRET-123" } });
+    // freshBucket dùng secret đúng, connection trong DB dùng secret sai
+    await executeRun(db, runId);
+    const r = getRun(db, runId);
+    expect(r.status).toBe("failed");
+    expect(r.statusReason).toBeTruthy();
+    expect(r.statusReason).not.toContain("WRONG-SECRET-123");
+    expect(JSON.stringify(files(db, runId))).not.toContain("WRONG-SECRET-123");
+  });
+
+  it("giới hạn run_files", async () => {
+    const { db, runId } = await setup({ src: many(5), dst: {} });
+    await executeRun(db, runId, { filesLimit: 2 });
+    expect(getRun(db, runId).copied).toBe(5);
+    expect(files(db, runId).filter((f) => f.result === "ok")).toHaveLength(2);
+  });
+
+  it('signal đã abort: cancelled "app tắt"', async () => {
+    const { db, runId } = await setup({ src: { a: "1" }, dst: {} });
+    await executeRun(db, runId, { signal: AbortSignal.abort() });
+    expect(getRun(db, runId)).toMatchObject({ status: "cancelled", statusReason: "app tắt" });
+  });
+
+  it('cancel_requested: cancelled "Đã huỷ"', async () => {
+    const { db, runId, dstBucket } = await setup({ src: { a: "1" }, dst: {}, cancelRequested: true });
+    await executeRun(db, runId);
+    const r = getRun(db, runId);
+    expect(r).toMatchObject({ status: "cancelled", statusReason: "Đã huỷ" });
+    expect(r.finishedAt).not.toBeNull();
+    expect(await listBucket("b", dstBucket)).toEqual([]);
+  });
+
+  it("đích chưa có bucket: coi như rỗng, rclone tự tạo", async () => {
+    const { db, runId } = await setup({ src: { a: "1" }, dst: {} });
+    const j = db.select().from(jobs).get()!;
+    db.update(jobs).set({ dstBucket: j.dstBucket + "-new" }).run();
+    await executeRun(db, runId);
+    expect(getRun(db, runId)).toMatchObject({ status: "success", copied: 1, dstTotal: 0 });
+    expect(await listBucket("b", j.dstBucket + "-new")).toEqual(["a"]);
+  });
+});
