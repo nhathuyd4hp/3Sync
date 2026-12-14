@@ -52,17 +52,17 @@ async function JobsContent({ searchParams }: { searchParams: PageProps<"/">["sea
         <Kpi label="Run lỗi (30 ngày)" value={formatCount(stats.failed30d)} danger={stats.failed30d > 0} />
       </div>
 
-      <section className="flex flex-col rounded-xl border border-line bg-white">
+      <section className="flex flex-col overflow-hidden glass">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
           <nav className="flex gap-1 rounded-lg bg-[#F2F4F7] p-[3px]" aria-label="Lọc job">
             {TABS.map(([t, label]) => (
               <Link key={t} href={href(t)} aria-current={t === tab ? "page" : undefined}
-                className={`flex min-h-9 items-center rounded-md px-3 text-[13px] font-semibold ${t === tab ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+                className={`flex min-h-9 items-center rounded-md px-3 text-[13px] font-semibold ${t === tab ? "bg-white/70 text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
                 {label} · {counts[t]}
               </Link>
             ))}
           </nav>
-          <form action="/" className="flex h-10 min-w-0 flex-[0_1_300px] items-center gap-2 rounded-lg border border-line-strong px-3 text-muted">
+          <form action="/" className="flex h-10 min-w-0 flex-[0_1_300px] items-center gap-2 rounded-lg border border-[#D0D5DD]/80 px-3 text-muted">
             {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
             <Icon name="search" size={16} />
             <label htmlFor="q" className="sr-only">Tìm job</label>
@@ -78,7 +78,7 @@ async function JobsContent({ searchParams }: { searchParams: PageProps<"/">["sea
 
 function Kpi({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-white p-4.5">
+    <div className="flex flex-col gap-1.5 glass p-4.5">
       <span className="text-[13px] text-muted">{label}</span>
       <span className={`text-[26px] font-bold ${danger ? "text-danger" : ""}`}>{value}</span>
     </div>
@@ -109,7 +109,7 @@ function lastRunNote(r: JobRow): { text: string; danger?: boolean } | null {
 }
 
 function JobsTable({ rows, now }: { rows: JobRow[]; now: Date }) {
-  const th = "bg-[#F9FAFB] px-4 py-2.5 text-xs font-semibold text-muted";
+  const th = "bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
   return (
     <div className="overflow-x-auto">
       <table className="t min-w-[860px]">

@@ -48,7 +48,7 @@ export function RunPanel({ initial, jobId, mode, thresholdPct, filesLimit }: {
 
   return (
     <>
-      <section className="flex flex-col gap-5 rounded-xl border border-line bg-white p-4 sm:p-5">
+      <section className="flex flex-col gap-5 glass p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">
             {isDry ? "Dry run" : "Run"} <span className="font-mono">#{run.id}</span>
@@ -111,13 +111,13 @@ export function RunPanel({ initial, jobId, mode, thresholdPct, filesLimit }: {
         {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
       </section>
 
-      <section className="flex flex-col rounded-xl border border-line bg-white">
+      <section className="flex flex-col overflow-hidden glass">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h2 className="text-base font-semibold">File log</h2>
           <div className="flex gap-1 rounded-lg bg-[#F2F4F7] p-[3px]" role="group" aria-label="Lọc file log">
             {OPS.map(([o, label]) => (
               <button key={o} type="button" aria-pressed={o === op} onClick={() => setOp(o)}
-                className={`min-h-9 rounded-md px-3 text-[13px] font-semibold ${o === op ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+                className={`min-h-9 rounded-md px-3 text-[13px] font-semibold ${o === op ? "bg-white/70 text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
                 {label}
               </button>
             ))}
@@ -172,7 +172,7 @@ const RESULT = { ok: "OK", error: "Lỗi", planned: "Dự kiến" };
 
 function FileTable({ data, filesLimit }: { data: RunData; filesLimit: number }) {
   const { run, files } = data;
-  const th = "bg-[#F9FAFB] px-4 py-2.5 text-xs font-semibold text-muted";
+  const th = "bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
   if (!files.length)
     return <p className="px-4 py-8 text-center text-muted">{ACTIVE.includes(run.status) ? "Chưa có file nào." : "Không có file nào trong mục này."}</p>;
   const truncated = run.copied + run.deleted > filesLimit;

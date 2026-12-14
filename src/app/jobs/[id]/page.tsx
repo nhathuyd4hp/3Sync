@@ -76,7 +76,7 @@ async function JobContent({ params, searchParams }: Pick<PageProps<"/jobs/[id]">
           filesLimit={Number(process.env.RUN_FILES_LIMIT ?? 10000)}
         />
       ) : (
-        <section className="rounded-xl border border-line bg-white px-4 py-10 text-center text-muted">
+        <section className="glass px-4 py-10 text-center text-muted">
           Job chưa chạy lần nào. Bấm <b className="text-ink">Dry run</b> để xem trước, hoặc <b className="text-ink">Chạy ngay</b>.
         </section>
       )}
@@ -90,7 +90,7 @@ const COMPARE = { checksum: "size + ETag", modtime: "size + thời gian sửa", 
 
 function Side({ title, side }: { title: string; side: JobDetail["src"] }) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-line bg-white p-4">
+    <div className="flex flex-col gap-2 glass p-4">
       <span className="text-xs font-semibold tracking-wide text-muted">{title}</span>
       <span className="flex items-center gap-2 font-mono text-[13px]">
         <ProviderBadge provider={side.provider} /> {s3Url(side.bucket, side.prefix)}
@@ -116,9 +116,9 @@ function resultText(r: RunRow): string {
 }
 
 function History({ runs, jobId, selectedId, now }: { runs: RunRow[]; jobId: string; selectedId?: number; now: Date }) {
-  const th = "bg-[#F9FAFB] px-4 py-2.5 text-xs font-semibold text-muted";
+  const th = "bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
   return (
-    <section className="flex flex-col rounded-xl border border-line bg-white">
+    <section className="flex flex-col overflow-hidden glass">
       <h2 className="border-b border-line px-4 py-3.5 text-base font-semibold">Lịch sử run</h2>
       <div className="overflow-x-auto">
         <table className="t min-w-[520px]">

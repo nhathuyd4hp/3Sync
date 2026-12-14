@@ -16,7 +16,7 @@ async function RunnerBox() {
 
 export function Sidebar() {
   return (
-    <aside className="flex max-w-full flex-[1_1_220px] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-white px-3.5 py-3 sm:flex-col sm:flex-nowrap sm:items-stretch sm:gap-6 sm:border-r sm:border-b-0 sm:py-5">
+    <aside className="flex max-w-full flex-[1_1_220px] flex-wrap items-center gap-x-4 gap-y-2 glass-soft border-b border-white/70 px-3.5 sm:sticky sm:top-0 sm:h-screen py-3 sm:flex-col sm:flex-nowrap sm:items-stretch sm:gap-6 sm:border-r sm:border-b-0 sm:py-5">
       <div className="flex items-center gap-2.5 px-2">
         <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
           <rect width="28" height="28" rx="7" fill="#155EEF" />
@@ -29,7 +29,7 @@ export function Sidebar() {
           <LiveNavLinks />
         </Suspense>
       </nav>
-      <div className="mt-auto hidden flex-col gap-1 rounded-[10px] sm:flex border border-line bg-[#F9FAFB] p-3">
+      <div className="mt-auto hidden flex-col gap-1 rounded-[10px] sm:flex border border-white/70 bg-white/50 p-3">
         <span className="text-xs font-semibold">Runner</span>
         <Suspense fallback={<span className="text-xs text-muted">…</span>}>
           <RunnerBox />

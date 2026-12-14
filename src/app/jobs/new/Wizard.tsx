@@ -18,7 +18,7 @@ type Form = {
 
 const STEPS = [["Nguồn", "Lấy dữ liệu từ đâu"], ["Đích", "Đồng bộ tới đâu"], ["Chế độ & bộ lọc", "Copy, mirror, bộ lọc"], ["Xem trước", "Dry run trước khi tạo"]];
 const EST_SPEED = 46 * 1024 * 1024; // ước tính thô, như prototype
-const input = "h-11 w-full rounded-lg border border-line-strong bg-white px-3 text-ink placeholder:text-[#98A2B3] focus:outline-2 focus:outline-[#84ADFF]";
+const input = "h-11 w-full rounded-lg border border-[#D0D5DD]/80 bg-white/70 px-3 text-ink placeholder:text-[#98A2B3] focus:outline-2 focus:outline-[#84ADFF]";
 const label = "flex flex-col gap-1.5 text-[13px] font-semibold text-ink-2";
 
 /** Lỗi ở field nào thì quay về bước chứa field đó. */
@@ -39,7 +39,7 @@ export function Wizard({ connections }: { connections: Conn[] }) {
 
   if (!connections.length)
     return (
-      <section className="flex flex-col items-start gap-3 rounded-xl border border-line bg-white p-6">
+      <section className="flex flex-col items-start gap-3 glass p-6">
         <span className="text-base font-semibold">Chưa có connection nào</span>
         <p className="text-muted">Thêm ít nhất một connection S3 trước khi tạo job.</p>
         <Link href="/connections" className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-white hover:bg-primary-dark">
@@ -70,10 +70,10 @@ export function Wizard({ connections }: { connections: Conn[] }) {
 
   return (
     <div className="flex flex-wrap items-start gap-6">
-      <ol className="flex flex-[1_1_220px] flex-col gap-1 rounded-xl border border-line bg-[#F9FAFB] p-2">
+      <ol className="flex flex-[1_1_220px] flex-col gap-1 glass-soft rounded-2xl border border-white/70 p-2">
         {STEPS.map(([title, desc], i) => (
           <li key={title} aria-current={i === step ? "step" : undefined}
-            className={`flex items-center gap-3 rounded-[10px] p-2.5 ${i === step ? "bg-white shadow-sm" : ""}`}>
+            className={`flex items-center gap-3 rounded-[10px] p-2.5 ${i === step ? "bg-white/70 shadow-sm" : ""}`}>
             <span className={`flex size-7 flex-none items-center justify-center rounded-full text-[13px] font-bold ${i === step ? "bg-primary text-white" : i < step ? "bg-[#D1E0FF] text-primary-dark" : "bg-line text-muted"}`}>
               {i < step ? "✓" : i + 1}
             </span>
@@ -85,7 +85,7 @@ export function Wizard({ connections }: { connections: Conn[] }) {
         ))}
       </ol>
 
-      <section className="flex min-w-0 flex-[999_1_480px] flex-col gap-5 rounded-xl border border-line bg-white p-5 sm:p-6">
+      <section className="flex min-w-0 flex-[999_1_480px] flex-col gap-5 glass p-5 sm:p-6">
         {step === 0 && <Endpoint side="src" f={f} set={set} errors={errors} connections={connections} />}
         {step === 1 && <Endpoint side="dst" f={f} set={set} errors={errors} connections={connections} />}
         {step === 2 && <Options f={f} set={set} errors={errors} />}
@@ -94,9 +94,9 @@ export function Wizard({ connections }: { connections: Conn[] }) {
         {step < 3 && (
           <div className="flex flex-wrap justify-between gap-3 border-t border-line pt-5">
             {step > 0 ? (
-              <button type="button" onClick={back} className="h-11 rounded-lg border border-line-strong px-4 font-semibold text-ink-2 hover:bg-[#F9FAFB]">Quay lại</button>
+              <button type="button" onClick={back} className="h-11 rounded-lg border border-[#D0D5DD]/80 px-4 font-semibold text-ink-2 hover:bg-white">Quay lại</button>
             ) : (
-              <Link href="/" className="inline-flex h-11 items-center rounded-lg border border-line-strong px-4 font-semibold text-ink-2 hover:bg-[#F9FAFB]">Huỷ</Link>
+              <Link href="/" className="inline-flex h-11 items-center rounded-lg border border-[#D0D5DD]/80 px-4 font-semibold text-ink-2 hover:bg-white">Huỷ</Link>
             )}
             <button type="button" onClick={next} disabled={pending}
               className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-semibold text-white hover:bg-primary-dark disabled:opacity-50">
@@ -157,7 +157,7 @@ function Endpoint({ side, f, set, errors, connections }: FieldProps & { side: "s
 function Radio<T extends string>({ name, value, current, onPick, title, desc }: { name: string; value: T; current: T; onPick: (v: T) => void; title: string; desc?: string }) {
   const on = value === current;
   return (
-    <label className={`flex cursor-pointer gap-3 rounded-[10px] border p-3.5 ${on ? "border-2 border-primary bg-[#F5F8FF]" : "border-line-strong hover:bg-[#F9FAFB]"}`}>
+    <label className={`flex cursor-pointer gap-3 rounded-[10px] border p-3.5 ${on ? "border-2 border-primary bg-primary-soft/70" : "border-[#D0D5DD]/80 hover:bg-white"}`}>
       <input type="radio" name={name} value={value} checked={on} onChange={() => onPick(value)} className="mt-0.5 size-4 accent-primary" />
       <span className="flex flex-col gap-0.5">
         <span className="font-semibold">{title}</span>
@@ -258,7 +258,7 @@ function Preview({ preview, f, connections, back }: { preview: { jobId: string; 
         <h2 className="text-lg font-semibold">Xem trước (dry run)</h2>
         <p className="text-muted">Chưa có file nào bị thay đổi. Đây là những gì run đầu tiên sẽ làm.</p>
       </div>
-      <div className="flex flex-col gap-1 rounded-[10px] bg-[#F9FAFB] px-4 py-3 font-mono text-[13px]">
+      <div className="flex flex-col gap-1 rounded-[10px] bg-white/40 px-4 py-3 font-mono text-[13px]">
         <span className="flex items-center gap-2"><ProviderBadge provider={conn(f.srcConn).provider} /> {s3Url(f.srcBucket.trim(), f.srcPrefix.replace(/^\/+|\/+$/g, ""))}</span>
         <span className="flex items-center gap-2"><ProviderBadge provider={conn(f.dstConn).provider} /> {s3Url(f.dstBucket.trim(), f.dstPrefix.replace(/^\/+|\/+$/g, ""))}
           <span className="font-sans text-muted">· {f.mode === "mirror" ? "Mirror" : "Copy"}</span></span>
@@ -308,7 +308,7 @@ function Preview({ preview, f, connections, back }: { preview: { jobId: string; 
       {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
 
       <div className="flex flex-wrap justify-between gap-3 border-t border-line pt-5">
-        <button type="button" onClick={back} className="h-11 rounded-lg border border-line-strong px-4 font-semibold text-ink-2 hover:bg-[#F9FAFB]">Quay lại</button>
+        <button type="button" onClick={back} className="h-11 rounded-lg border border-[#D0D5DD]/80 px-4 font-semibold text-ink-2 hover:bg-white">Quay lại</button>
         <button type="button" disabled={run?.status !== "success" || pending}
           onClick={() => start(async () => { const r = await createJob(preview.jobId, needApproval); if (r?.error) setError(r.error); })}
           className={`inline-flex h-11 items-center gap-2 rounded-lg px-5 font-semibold text-white disabled:opacity-50 ${needApproval !== undefined ? "bg-[#DC6803] hover:bg-[#B54708]" : "bg-primary hover:bg-primary-dark"}`}>

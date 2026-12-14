@@ -4,7 +4,7 @@ import { Icon, type IconName } from "@/components/icons/Icon";
 import { cancelRun, dryRun, removeJob, runNow, type ActionResult } from "./actions";
 
 const btn = "inline-flex h-11 items-center gap-2 rounded-lg px-4 font-semibold disabled:opacity-50";
-const secondary = `${btn} border border-line-strong bg-white text-ink-2 hover:bg-[#F9FAFB]`;
+const secondary = `${btn} border border-[#D0D5DD]/80 bg-white/70 text-ink-2 hover:bg-white`;
 
 export function JobActions({ jobId, jobName, activeRunId }: { jobId: string; jobName: string; activeRunId: number | null }) {
   const [pending, start] = useTransition();
@@ -19,7 +19,7 @@ export function JobActions({ jobId, jobName, activeRunId }: { jobId: string; job
     <div className="flex flex-col items-end gap-2">
       <div className="flex flex-wrap gap-2">
         {activeRunId !== null ? (
-          <Btn pending={pending} icon="circle-stop" label="Huỷ run" cls={`${btn} border border-[#FDA29B] bg-white text-danger hover:bg-[#FEF3F2]`}
+          <Btn pending={pending} icon="circle-stop" label="Huỷ run" cls={`${btn} border border-[#FDA29B] bg-white/70 text-danger hover:bg-[#FEF3F2]`}
             onClick={() => run(() => cancelRun(activeRunId))} />
         ) : (
           <>
