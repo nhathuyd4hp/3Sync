@@ -14,7 +14,8 @@ function decodeKey(b64: string, source: string): Buffer {
 /** Khoá mã hoá credential: env APP_SECRET nếu có, không thì file `app_secret` trong `dir` (tự sinh lần đầu). */
 export function loadAppKey(dir: string, envSecret?: string): Buffer {
   if (envSecret) return decodeKey(envSecret, "env");
-  const file = path.join(dir, "app_secret");
+  // turbopackIgnore: khoá chỉ đọc lúc chạy, không được chép vào bản build
+  const file = path.join(/* turbopackIgnore: true */ dir, "app_secret");
   try {
     writeFileSync(file, randomBytes(32).toString("base64"), { flag: "wx", mode: 0o600 });
   } catch (e) {
