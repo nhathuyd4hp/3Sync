@@ -1,10 +1,10 @@
 import type { DB } from "@/db/client";
 import { describe, expect, it } from "vitest";
 import { testDb } from "../helpers/db";
-import { jobs } from "@/db/schema";
+import { jobs, runs } from "@/db/schema";
 import { ValidationError } from "@/lib/errors";
 import {
-  ConnectionInUseError, createConnection, deleteConnection, listConnections,
+  ConnectionInUseError, createConnection, deleteConnection, linkedJobNames, listConnections,
   loadConnectionWithSecret, updateConnection, type ConnectionInput,
 } from "@/server/connections";
 
@@ -41,13 +41,29 @@ describe("connections", () => {
     dstConnectionId: connId, dstBucket: "b", dstPrefix: "", compare: "checksum", include: [], exclude: [], draft,
   }).run();
 
-  it("không xoá được connection đang được job thật dùng", () => {
+  it("không xoá được connection khi job liên quan đang chạy", () => {
     const db = testDb();
     const c = createConnection(db, input);
     addJob(db, c.id, "job_abcd", "Backup hoá đơn", false);
+    db.insert(runs).values({ jobId: "job_abcd", trigger: "manual", status: "running" }).run();
     try { deleteConnection(db, c.id); expect.unreachable(); }
     catch (e) { expect(e).toBeInstanceOf(ConnectionInUseError); expect((e as ConnectionInUseError).jobCount).toBe(1); }
     expect(listConnections(db)).toHaveLength(1);
+    expect(db.select().from(jobs).all()).toHaveLength(1);
+  });
+
+  it("xoá connection thì xoá luôn job liên kết cùng run của chúng, job của connection khác giữ nguyên", () => {
+    const db = testDb();
+    const c = createConnection(db, input);
+    const other = createConnection(db, { ...input, name: "other" });
+    addJob(db, c.id, "job_abcd", "Backup hoá đơn", false);
+    addJob(db, other.id, "job_keep", "Giữ lại", false);
+    db.insert(runs).values({ jobId: "job_abcd", trigger: "manual", status: "success" }).run();
+    expect(linkedJobNames(db)).toEqual({ [c.id]: ["Backup hoá đơn"], [other.id]: ["Giữ lại"] });
+    expect(deleteConnection(db, c.id)).toEqual({ deletedJobs: 1 });
+    expect(listConnections(db).map((x) => x.id)).toEqual([other.id]);
+    expect(db.select({ id: jobs.id }).from(jobs).all()).toEqual([{ id: "job_keep" }]);
+    expect(db.select().from(runs).all()).toEqual([]);
   });
 
   it("job nháp (wizard bỏ dở) không tính là đang dùng và bị xoá theo connection", () => {
