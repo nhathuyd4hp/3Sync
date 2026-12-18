@@ -61,7 +61,7 @@ Các biến môi trường đặt trong `environment:` của `docker-compose.yml
 | `SYNCHUB_PORT` | `3000` | Port trên máy host (đặt lúc chạy `docker compose`, không phải trong file) |
 | `RUN_RETENTION_DAYS` | `30` | Lịch sử run cũ hơn số ngày này sẽ bị xoá khi bật app |
 | `RUN_FILES_LIMIT` | `10000` | Số dòng file log tối đa lưu cho mỗi run |
-| `TZ` | `Asia/Ho_Chi_Minh` | Múi giờ hiển thị |
+| `TZ` | `UTC` | Múi giờ của server (lưu và log). Giao diện luôn hiển thị theo múi giờ của trình duyệt |
 | `APP_SECRET` | (tự sinh) | Khoá mã hoá credential, xem phần Bảo mật |
 
 ## Phát triển

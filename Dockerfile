@@ -19,7 +19,7 @@ RUN apt-get update \
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 \
-    TZ=Asia/Ho_Chi_Minh DB_PATH=/data/synchub.db \
+    TZ=UTC DB_PATH=/data/synchub.db \
     HOSTNAME=0.0.0.0
 # output: "standalone" — server.js + đúng các file trong node_modules mà app dùng
 COPY --from=build --chown=node:node /app/.next/standalone ./
@@ -29,5 +29,7 @@ COPY --from=build --chown=node:node /app/drizzle ./drizzle
 USER node
 VOLUME /data
 EXPOSE 3000
+HEALTHCHECK --interval=10s --timeout=5s --retries=5 --start-period=20s \
+  CMD node -e "fetch('http://localhost:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 # chạy node trực tiếp (không qua npm) để SIGTERM tới thẳng app → huỷ run đang chạy cho gọn
 CMD ["node", "server.js"]

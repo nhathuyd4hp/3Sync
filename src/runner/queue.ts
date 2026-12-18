@@ -53,7 +53,7 @@ export function createRunner(db: DB, opts: { maxParallel: number; execute?: Exec
     stopped = true;
     const all = [...running.values()];
     for (const r of all) r.ac.abort();
-    await Promise.race([Promise.all(all.map((r) => r.done)), new Promise((r) => setTimeout(r, 20_000))]);
+    await Promise.race([Promise.all(all.map((r) => r.done)), new Promise((r) => setTimeout(r, 8_000))]);
   }
 
   return { tick, stop, active: () => running.size };
