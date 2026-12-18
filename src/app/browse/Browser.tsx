@@ -3,7 +3,8 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Entry } from "@/server/browse";
-import { formatBytes, formatCount, formatWhen } from "@/lib/format";
+import { formatBytes, formatCount } from "@/lib/format";
+import { When } from "@/components/When";
 import { paginate } from "@/lib/paging";
 import { Pager } from "@/components/Pager";
 import { Icon } from "@/components/icons/Icon";
@@ -145,7 +146,7 @@ export function Browser({ connections, connId, bucket, prefix, entries, truncate
                   )}
                 </th>
                 <td className="px-4 py-2.5 text-muted">{e.isDir ? "—" : formatBytes(e.size)}</td>
-                <td className="px-4 py-2.5 text-muted">{e.modTime ? formatWhen(e.modTime) : "—"}</td>
+                <td className="px-4 py-2.5 text-muted"><When value={e.modTime} /></td>
                 <td className="px-4 py-2.5 text-right">
                   {!e.isDir && (
                     <a href={`/api/browse/download?${new URLSearchParams({ c: String(connId), b: bucket, k: join(e.name) })}`} download

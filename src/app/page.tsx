@@ -5,7 +5,8 @@ import { connection } from "next/server";
 import { getDb } from "@/db/client";
 import { jobCounts, listJobs, type JobRow } from "@/server/jobs";
 import { dashboardStats } from "@/server/runs";
-import { formatBytes, formatCount, formatWhen } from "@/lib/format";
+import { formatBytes, formatCount } from "@/lib/format";
+import { When } from "@/components/When";
 import { StatusChip } from "@/components/StatusChip";
 import { ProviderLogo, sideUrl } from "@/components/ProviderBadge";
 import { Icon } from "@/components/icons/Icon";
@@ -74,7 +75,7 @@ async function JobsContent({ searchParams }: { searchParams: PageProps<"/">["sea
           </form>
         </div>
         {list.total === 0 ? <Empty filtered={tab !== "all" || !!q} /> : <>
-          <JobsTable rows={list.rows} now={now} />
+          <JobsTable rows={list.rows} />
           <Pager page={list.page} pages={list.pages} total={list.total} unit="job" href={(p) => href(tab, p)} />
         </>}
       </section>
@@ -114,7 +115,7 @@ function lastRunNote(r: JobRow): { text: string; danger?: boolean } | null {
   return l.statusReason ? { text: l.statusReason, danger: l.status === "failed" } : null;
 }
 
-function JobsTable({ rows, now }: { rows: JobRow[]; now: Date }) {
+function JobsTable({ rows }: { rows: JobRow[] }) {
   const th = "whitespace-nowrap bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
   return (
     <div className="overflow-x-auto">
@@ -152,7 +153,7 @@ function JobsTable({ rows, now }: { rows: JobRow[]; now: Date }) {
                 <td className="px-4 py-3.5">{r.mode === "mirror" ? "Mirror" : "Copy"}</td>
                 <td className="px-4 py-3.5">
                   <div className="flex flex-col gap-0.5">
-                    <span>{r.lastRun ? formatWhen(r.lastRun.startedAt ?? r.lastRun.createdAt, now) : "—"}</span>
+                    <span><When value={r.lastRun ? r.lastRun.startedAt ?? r.lastRun.createdAt : null} /></span>
                     {note && <span className={`line-clamp-1 text-xs ${note.danger ? "text-danger" : "text-muted"}`}>{note.text}</span>}
                   </div>
                 </td>

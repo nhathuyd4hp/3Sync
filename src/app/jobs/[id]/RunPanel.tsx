@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { formatBytes, formatCount, formatDuration, formatWhen } from "@/lib/format";
+import { formatBytes, formatCount, formatDuration } from "@/lib/format";
+import { When } from "@/components/When";
 import { ACTIVE, type RunData } from "@/lib/run-view";
 import { FILES_PAGE } from "@/lib/paging";
 import { Pager } from "@/components/Pager";
@@ -55,7 +56,7 @@ export function RunPanel({ initial, jobId, mode, thresholdPct, filesLimit }: {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">
             {isDry ? "Chạy thử" : "Run"} <span className="font-mono">#{run.id}</span>
-            <span className="font-normal text-muted"> · bắt đầu {formatWhen(run.startedAt ?? run.createdAt)}</span>
+            <span className="font-normal text-muted"> · bắt đầu <When value={run.startedAt ?? run.createdAt} /></span>
           </h2>
           <div className="flex items-center gap-3">
             {run.status === "running" && run.etaS !== null && <span className="text-[13px] text-muted">Còn khoảng {formatDuration(run.etaS * 1000)}</span>}

@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import type { ConnectionView } from "@/server/connections";
-import { formatWhen } from "@/lib/format";
+import { When } from "@/components/When";
 import { Icon } from "@/components/icons/Icon";
 import { ProviderLogo } from "@/components/ProviderBadge";
 import { Chip } from "@/components/StatusChip";
@@ -10,7 +10,7 @@ import { useConfirm } from "@/components/ConfirmDialog";
 import { ConnectionForm } from "./ConnectionForm";
 import { checkConnection, removeConnection } from "./actions";
 
-export type ConnJson = Omit<ConnectionView, "lastCheckAt"> & { lastCheckAt: string | null };
+export type ConnJson = Omit<ConnectionView, "lastCheckAt"> & { lastCheckAt: string | null; jobNames: string[] };
 
 const PROVIDER_NAME: Record<string, string> = { AWS: "AWS", Minio: "MinIO", Cloudflare: "Cloudflare R2", Other: "S3-compatible" };
 const th = "whitespace-nowrap bg-white/40 px-4 py-2.5 text-xs font-semibold text-muted";
@@ -64,6 +64,25 @@ export function ConnectionsView({ connections }: { connections: ConnJson[] }) {
   );
 }
 
+const SHOWN_JOBS = 5;
+
+function DeleteWarning({ jobNames }: { jobNames: string[] }) {
+  if (!jobNames.length) return <>Credential đã lưu sẽ bị xoá vĩnh viễn.</>;
+  return (
+    <div className="flex flex-col gap-2">
+      <p>Credential đã lưu sẽ bị xoá vĩnh viễn.</p>
+      <p className="font-semibold text-danger">
+        {jobNames.length} job đang dùng connection này sẽ bị xoá theo, cùng toàn bộ lịch sử chạy của chúng. Dữ liệu trên kho S3 không bị ảnh hưởng.
+      </p>
+      <ul className="list-disc pl-5">
+        {jobNames.slice(0, SHOWN_JOBS).map((n) => <li key={n} className="break-all">{n}</li>)}
+        {jobNames.length > SHOWN_JOBS && <li>và {jobNames.length - SHOWN_JOBS} job khác</li>}
+      </ul>
+      <p>Không xoá được nếu có job đang chạy.</p>
+    </div>
+  );
+}
+
 function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
@@ -95,7 +114,7 @@ function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
           {note && <span role="status" className="line-clamp-2 break-all text-xs text-danger">{note}</span>}
         </div>
       </td>
-      <td className="px-4 py-3.5 whitespace-nowrap text-muted">{c.lastCheckAt ? formatWhen(c.lastCheckAt) : "—"}</td>
+      <td className="px-4 py-3.5 whitespace-nowrap text-muted"><When value={c.lastCheckAt} /></td>
       <td className="px-4 py-3.5">
         <div className="flex justify-end gap-1.5">
           <Link href={`/browse?c=${c.id}`} className="btn btn-secondary btn-icon" data-tip="Duyệt file" data-tip-end aria-label={`Duyệt ${c.name}`}>
@@ -116,8 +135,8 @@ function Row({ c, onEdit }: { c: ConnJson; onEdit: () => void }) {
             onClick={async () => {
               const ok = await confirm({
                 title: `Xoá connection "${c.name}"?`,
-                message: "Credential đã lưu sẽ bị xoá vĩnh viễn. Connection đang được job dùng thì không xoá được.",
-                confirmLabel: "Xoá connection",
+                message: <DeleteWarning jobNames={c.jobNames} />,
+                confirmLabel: c.jobNames.length ? `Xoá connection và ${c.jobNames.length} job` : "Xoá connection",
               });
               if (!ok) return;
               start(async () => { const r = await removeConnection(c.id); if (r.error) setMsg(`Không xoá được: ${r.error}`); });

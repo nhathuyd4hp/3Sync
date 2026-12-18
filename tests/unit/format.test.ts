@@ -13,11 +13,11 @@ describe("format", () => {
     expect(formatCount(12418)).toBe("12,418");
     expect(formatCount(0)).toBe("0");
   });
-  it("formatWhen theo giờ Việt Nam", () => {
+  it("formatWhen theo múi giờ truyền vào", () => {
     const now = new Date("2026-12-14T05:00:00Z"); // 12:00 giờ VN
-    expect(formatWhen(new Date("2026-12-14T03:15:00Z"), now)).toBe("10:15 hôm nay");
-    expect(formatWhen(new Date("2026-12-12T03:15:00Z"), now)).toBe("12/12/2026");
-    expect(formatWhen(new Date("2026-12-13T18:30:00Z"), now)).toBe("01:30 hôm nay"); // đã sang ngày 14 ở VN
+    expect(formatWhen(new Date("2026-12-14T03:15:00Z"), now, "Asia/Ho_Chi_Minh")).toBe("10:15 hôm nay");
+    expect(formatWhen(new Date("2026-12-12T03:15:00Z"), now, "Asia/Ho_Chi_Minh")).toBe("12/12/2026");
+    expect(formatWhen(new Date("2026-12-13T18:30:00Z"), now, "Asia/Ho_Chi_Minh")).toBe("01:30 hôm nay"); // đã sang ngày 14 ở VN
     expect(formatWhen(null, now)).toBe("—");
   });
   it("formatDuration", () => {

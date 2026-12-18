@@ -8,7 +8,8 @@ import { getJob, type JobDetail } from "@/server/jobs";
 import { activeRunId, countRuns, getRun, listRuns, type RunRow } from "@/server/runs";
 import { pageOf } from "@/lib/paging";
 import { Pager } from "@/components/Pager";
-import { formatCount, formatDuration, formatWhen } from "@/lib/format";
+import { formatCount, formatDuration } from "@/lib/format";
+import { When } from "@/components/When";
 import { toJson, type RunData } from "@/lib/run-view";
 import { StatusChip } from "@/components/StatusChip";
 import { bucketsLabel, ProviderBadge, sideUrl } from "@/components/ProviderBadge";
@@ -40,7 +41,6 @@ async function JobContent({ params, searchParams }: Pick<PageProps<"/jobs/[id]">
   const shown = picked?.run.jobId === id ? picked : newest ? getRun(db, newest.id) : null;
   const data = shown ? toJson<RunData>(shown) : null;
   const active = activeRunId(db, id);
-  const now = new Date();
 
   return (
     <>
@@ -89,7 +89,7 @@ async function JobContent({ params, searchParams }: Pick<PageProps<"/jobs/[id]">
         </section>
       )}
 
-      {runs.length > 0 && <History runs={runs} jobId={job.id} selectedId={data?.run.id} now={now} page={page} pages={pages} total={total} />}
+      {runs.length > 0 && <History runs={runs} jobId={job.id} selectedId={data?.run.id} page={page} pages={pages} total={total} />}
     </>
   );
 }
@@ -133,8 +133,8 @@ function resultText(r: RunRow): string {
 
 const RUNS_PAGE = 10;
 
-function History({ runs, jobId, selectedId, now, page, pages, total }: {
-  runs: RunRow[]; jobId: string; selectedId?: number; now: Date; page: number; pages: number; total: number;
+function History({ runs, jobId, selectedId, page, pages, total }: {
+  runs: RunRow[]; jobId: string; selectedId?: number; page: number; pages: number; total: number;
 }) {
   const href = (q: { run?: number; rp?: number }) =>
     `/jobs/${jobId}?${new URLSearchParams({ ...(q.run && { run: String(q.run) }), ...(q.rp && q.rp > 1 && { rp: String(q.rp) }) })}`;
@@ -159,7 +159,7 @@ function History({ runs, jobId, selectedId, now, page, pages, total }: {
                   <Link href={href({ run: r.id, rp: page })} scroll={false} aria-current={r.id === selectedId ? "true" : undefined}
                     className="inline-flex items-center font-mono font-semibold text-primary hover:text-primary-dark">#{r.id}</Link>
                 </th>
-                <td className="px-4 py-2.5">{formatWhen(r.startedAt ?? r.createdAt, now)}</td>
+                <td className="px-4 py-2.5"><When value={r.startedAt ?? r.createdAt} /></td>
                 <td className="px-4 py-2.5">{r.trigger === "dry_run" || r.status === "blocked" ? "—" : formatCount(r.copied + r.deleted)}</td>
                 <td className={`px-4 py-2.5 ${["failed", "partial", "blocked"].includes(r.status) ? "text-danger" : ""}`}>{resultText(r)}</td>
               </tr>
